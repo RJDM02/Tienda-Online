@@ -1,3 +1,4 @@
+import OrderPackages from '../components/OrderPackages';
 import useCostAccess from '../auth/useCostAccess';
 import { apiFetch as fetch } from '../auth/session';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -17,6 +18,7 @@ import dayjs from 'dayjs';
 import { API_URL } from '../config/apiConfig';
 const RecordSalesPage = () => {
   const isSuperAdmin = useCostAccess();
+  const [reloadOrders, setReloadOrders] = useState(0);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const [sales, setSales] = useState([]);
@@ -72,7 +74,7 @@ const RecordSalesPage = () => {
     };
 
     fetchSalesData();
-  }, []);
+  }, [reloadOrders]);
 
   const handleEditCosto = (record) => {
     setCurrentEditId(record.id);
@@ -474,6 +476,10 @@ const RecordSalesPage = () => {
           <p className="text-gray-600">Registro completo de todas las ventas realizadas</p>
         </div>
 
+        <OrderPackages scope="historial" revision={sales} onChanged={() => setReloadOrders(value => value + 1)}
+          onHistoryDetails={id => handleShowDetails(sales.find(sale => sale.id === id))}
+          onHistoryCost={isSuperAdmin ? id => handleEditCosto(sales.find(sale => sale.id === id)) : undefined} />
+        <h2>Ventas anteriores sin pedido agrupado</h2>
         {/* Filtros */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -513,7 +519,7 @@ const RecordSalesPage = () => {
         <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
           <Table 
             columns={isSuperAdmin ? columns : columns.filter(column => column.key !== 'costo')}
-            dataSource={filteredSales} 
+            dataSource={filteredSales.filter(sale => !sale.pedido_id)}
             rowKey="id"
             bordered
             pagination={{ 

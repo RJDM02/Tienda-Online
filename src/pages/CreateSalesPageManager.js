@@ -188,7 +188,7 @@ const CreateSalesPageManager = () => {
 
         return salesData;
       });
-      await submitCheckout(`${API_URL}/crear_venta/`, sales, config);
+      await submitCheckout(`${API_URL}/crear_venta/`, sales, config, cartItems.map(item => item.id));
       setProcessedItems(sales.length);
 
       // Éxito: vaciar carrito y mostrar mensaje

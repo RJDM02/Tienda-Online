@@ -192,7 +192,7 @@ const CreateAdminSalesPage = () => {
       return salesData;
     });
 
-    await submitCheckout(`${API_URL}/crear_venta_admin/`, sales, config);
+    await submitCheckout(`${API_URL}/crear_venta_admin/`, sales, config, cartItems.map(item => item.id));
     setProcessedItems(sales.length);
     clearCart();
     

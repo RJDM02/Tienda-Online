@@ -1,8 +1,8 @@
 import apiClient from '../auth/apiClient';
 
 // Keep the key after a network failure: the server may already have committed.
-export async function submitCheckout(url, ventas, config = {}) {
-  const signature = JSON.stringify({ url, ventas });
+export async function submitCheckout(url, ventas, config = {}, cartIdentity = null) {
+  const signature = JSON.stringify({ url, ventas, cartIdentity });
   const storageKey = 'vjh-pending-checkout';
   let pending;
   try { pending = JSON.parse(sessionStorage.getItem(storageKey)); } catch (_) { /* no pending checkout */ }

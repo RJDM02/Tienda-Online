@@ -33,3 +33,12 @@ test('a different checkout receives a new key', async () => {
   await submitCheckout('/sale/', [{ producto_id: 2 }]);
   expect(axios.post.mock.calls.map(call => call[1].checkout_id)).toEqual(['first-key', 'next-key']);
 });
+
+test('a new cart with identical products creates a new order while retries reuse the old key', async () => {
+  axios.post.mockResolvedValue({ data: {} });
+  const rows = [{ producto_id: 1 }];
+  await submitCheckout('/sale/', rows, {}, ['cart-unit-1']);
+  await submitCheckout('/sale/', rows, {}, ['cart-unit-1']);
+  await submitCheckout('/sale/', rows, {}, ['cart-unit-2']);
+  expect(axios.post.mock.calls.map(call => call[1].checkout_id)).toEqual(['first-key', 'first-key', 'next-key']);
+});

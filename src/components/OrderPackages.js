@@ -1,0 +1,122 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Button, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
+import apiClient from '../auth/apiClient';
+import { API_URL } from '../config/apiConfig';
+
+export const orderActionState = { procesar: 'pendiente', cancelar: 'pendiente', devolver: 'procesado', editar: 'pendiente', reembolsar: 'devuelto' };
+export const eligibleOrderLines = (order, action) => order.lineas.filter(line =>
+  line.estado === orderActionState[action] && (action !== 'reembolsar' || !line.reembolso_confirmado));
+const labels = { procesar: 'Procesar', cancelar: 'Cancelar', devolver: 'Devolver', editar: 'Asignar entrega', reembolsar: 'Confirmar reembolso' };
+const money = (totals, key) => Object.entries(totals).map(([currency, amounts]) => `${amounts[key]} ${currency}`).join(' / ');
+
+export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCost, couriers = [], deliveries = [] }) {
+  const [messageApi, messageHolder] = message.useMessage();
+  const [data, setData] = useState({ results: [], count: 0 });
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [operation, setOperation] = useState(null);
+  const [selected, setSelected] = useState([]);
+  const [reason, setReason] = useState('');
+  const [courier, setCourier] = useState();
+  const [delivery, setDelivery] = useState();
+  const [saving, setSaving] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    apiClient.get(`${API_URL}/pedidos/`, { params: { ambito: scope, pagina: page, buscar: search } })
+      .then(response => { if (alive) { setData(response.data); setError(''); } })
+      .catch(() => { if (alive) setError('No se pudieron cargar los pedidos.'); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [scope, page, search, revision, refresh]);
+
+  function open(order, action) {
+    setOperation({ order, action });
+    setSelected(eligibleOrderLines(order, action).map(line => line.id));
+    setReason(''); setCourier(undefined); setDelivery(undefined);
+  }
+
+  async function confirm() {
+    if (!selected.length) return;
+    setSaving(true);
+    const { order, action } = operation;
+    const payload = { accion: action, lineas: selected };
+    if (['cancelar', 'devolver'].includes(action)) payload.motivo = reason;
+    if (action === 'reembolsar') payload.referencia = reason;
+    if (action === 'editar') {
+      if (courier !== undefined) payload.mensajero_id = courier;
+      if (delivery !== undefined) payload.domicilio_id = delivery;
+    }
+    try {
+      await apiClient.patch(`${API_URL}/pedidos/${order.id}/accion/`, payload);
+      setOperation(null); setPage(1); setRefresh(value => value + 1);
+      onChanged?.(); messageApi.success('Pedido actualizado');
+    } catch (failure) {
+      const detail = failure.response?.data;
+      messageApi.error(typeof detail === 'string' ? detail : JSON.stringify(detail || 'No se pudo completar la operación'));
+      setRefresh(value => value + 1);
+    } finally { setSaving(false); }
+  }
+
+  const lineColumns = [
+    { title: 'Unidad', dataIndex: 'id' }, { title: 'Producto', dataIndex: 'nombre' },
+    { title: 'Estado', dataIndex: 'estado', render: state => <Tag>{state}</Tag> },
+    { title: 'Sede de origen', dataIndex: 'sede' },
+    { title: 'Importe', render: (_, line) => `${line.importe} ${line.moneda}` },
+    { title: 'Devolución / reembolso', render: (_, line) => line.estado === 'devuelto'
+      ? `${line.motivo} · ${line.reembolso_importe} ${line.moneda} · ${line.reembolso_confirmado ? `Pagado: ${line.reembolso_referencia}` : 'Pendiente de pago'}` : line.motivo },
+    { title: 'Acciones', render: (_, line) => <Space wrap>
+      {line.venta_id && onEdit && <Button onClick={() => onEdit(line.venta_id)}>Editar unidad</Button>}
+      {line.venta_id && onDetails && <Button onClick={() => onDetails(line.venta_id)}>Detalles</Button>}
+      {line.historial_id && onHistoryDetails && <Button onClick={() => onHistoryDetails(line.historial_id)}>Detalles</Button>}
+      {line.historial_id && onHistoryCost && <Button onClick={() => onHistoryCost(line.historial_id)}>Editar costo</Button>}
+    </Space> }
+  ];
+
+  return <section className="bg-white rounded-2xl shadow-lg p-4 mb-6">
+    {messageHolder}
+    <h2>Pedidos agrupados</h2>
+    <p>Los importes corresponden a los productos. El domicilio se gestiona por separado.</p>
+    <Input.Search placeholder="Buscar cliente, teléfono o producto" allowClear onSearch={value => { setSearch(value); setPage(1); }} />
+    {error && <Alert type="error" message={error} showIcon />}
+    <Table rowKey="id" loading={loading} dataSource={data.results} scroll={{ x: 950 }}
+      pagination={{ current: page, pageSize: 20, total: data.count, onChange: setPage, showSizeChanger: false }}
+      expandable={{ expandedRowRender: order => <Table rowKey="id" dataSource={order.lineas} columns={lineColumns} pagination={false} scroll={{ x: 850 }} /> }}
+      columns={[
+        { title: 'Pedido', dataIndex: 'id', render: id => <span title={id}>{id.slice(0, 8)}</span> },
+        { title: 'Cliente', render: (_, order) => `${order.lineas[0]?.cliente || ''} · ${order.lineas[0]?.telefono || ''}` },
+        { title: 'Estado', dataIndex: 'estado' },
+        { title: 'Unidades', render: (_, order) => order.lineas.length },
+        { title: 'Importe vigente', render: (_, order) => money(order.totales, 'importe_vigente') },
+        { title: 'Reembolso pendiente', render: (_, order) => money(order.totales, 'reembolso_pendiente') },
+        { title: 'Acciones', render: (_, order) => <Space wrap>{Object.keys(labels).filter(action =>
+          (action !== 'editar' || couriers.length || deliveries.length) && eligibleOrderLines(order, action).length
+        ).map(action => <Button key={action} onClick={() => open(order, action)}>{labels[action]}</Button>)}</Space> }
+      ]} />
+    <Modal title={operation ? `${labels[operation.action]} unidades del pedido` : ''} open={!!operation}
+      onCancel={() => !saving && setOperation(null)} onOk={confirm} confirmLoading={saving}
+      okButtonProps={{ disabled: !selected.length || (['cancelar', 'devolver', 'reembolsar'].includes(operation?.action) && !reason.trim()) }}
+      okText="Confirmar" cancelText="Cerrar" width={850}>
+      {operation && <>
+        <p>Selecciona las unidades. Seleccionarlas todas aplica la acción a todas las unidades disponibles.</p>
+        {operation.action === 'devolver' && <Alert type="info" message="Se repondrá el stock y se registrará el importe del producto pendiente de reembolso. Esto no ejecuta un pago." />}
+        {operation.action === 'reembolsar' && <Alert type="warning" message="Confirma únicamente después de haber devuelto el dinero. Se registrará el pago completo de las unidades seleccionadas." />}
+        <Table rowKey="id" dataSource={eligibleOrderLines(operation.order, operation.action)} pagination={false}
+          columns={lineColumns.slice(0, 5)} rowSelection={{ selectedRowKeys: selected, onChange: setSelected }} />
+        {['cancelar', 'devolver', 'reembolsar'].includes(operation.action) && <Input.TextArea
+          aria-label={operation.action === 'reembolsar' ? 'Referencia del pago' : 'Motivo'}
+          placeholder={operation.action === 'reembolsar' ? 'Referencia del pago realizado' : 'Motivo'} value={reason} onChange={event => setReason(event.target.value)} />}
+        {operation.action === 'editar' && <Space wrap>
+          <Select placeholder="Mensajero" style={{ width: 230 }} value={courier} onChange={setCourier}
+            options={couriers.map(item => ({ value: item.id, label: item.nombre || item.username }))} />
+          <Select placeholder="Destino" style={{ width: 230 }} value={delivery} onChange={setDelivery}
+            options={deliveries.map(item => ({ value: item.id, label: item.ubicacion }))} />
+        </Space>}
+      </>}
+    </Modal>
+  </section>;
+}

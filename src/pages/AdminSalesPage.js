@@ -1,3 +1,4 @@
+import OrderPackages from '../components/OrderPackages';
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Space, message, Modal, Descriptions, Form, Input, Select, DatePicker, Card, Row, Col, Tag } from 'antd';
 import axios from '../auth/apiClient';
@@ -174,29 +175,6 @@ const AdminSalesPage = () => {
         ? values.horario_deseado_entrega.format('YYYY-MM-DDTHH:mm:ss') 
         : null;
       
-      // ✅ 1. PRIMERO verificar si el usuario seleccionó "procesado"
-      const userSelectedProcesado = values.estado === 'procesado';
-      
-      // ✅ 2. SI seleccionó "procesado", enviar la notificación ANTES del PATCH
-      if (userSelectedProcesado) {
-        console.log('✅ Usuario seleccionó "procesado" - enviando notificación');
-        
-        // Obtener los datos ACTUALES de la venta
-        const currentSale = sales.find(sale => sale.id === editingSaleId) || 
-                            filteredSales.find(sale => sale.id === editingSaleId);
-        
-        if (currentSale) {
-          // Enviar notificación con los datos actuales + el nuevo estado
-          await OrderSoldAlert.sendOrderNotification({
-            ...currentSale,
-            saleId: editingSaleId,
-            estado: 'procesado' // Forzamos el estado a procesado para la notificación
-          });
-          console.log('✅ Notificación enviada correctamente');
-        }
-      }
-      
-      // ✅ 3. LUEGO ejecutar el PATCH para actualizar la venta
       await axios.patch(`${API_URL}/editar_venta/${editingSaleId}/`, {
         ...values,
         horario_deseado_entrega: horarioISO
@@ -206,6 +184,10 @@ const AdminSalesPage = () => {
         }
       });
       
+      const currentSale = sales.find(sale => sale.id === editingSaleId);
+      if (values.estado === 'procesado' && currentSale && !currentSale.pedido_id) {
+        await OrderSoldAlert.sendOrderNotification({ ...currentSale, saleId: editingSaleId, estado: 'procesado' });
+      }
       message.success('Venta actualizada correctamente');
       setEditModalVisible(false);
       fetchSales();
@@ -489,6 +471,9 @@ const AdminSalesPage = () => {
           <p className="text-gray-600">Gestiona todas las ventas del sistema</p>
         </div>
 
+        <OrderPackages scope="pendientes" revision={sales} onChanged={fetchSales}
+          onEdit={handleEdit} onDetails={handleDetails} couriers={couriers} deliveries={domicilios} />
+        <h2>Ventas anteriores sin pedido agrupado</h2>
         {/* Filtros */}
         <Card className="mb-6 rounded-2xl shadow-lg">
           <Form form={filterForm} onFinish={handleFilter} layout="vertical">
@@ -591,7 +576,7 @@ const AdminSalesPage = () => {
           </div>
           <Table 
             columns={columns} 
-            dataSource={filteredSales.length > 0 ? filteredSales : sales} 
+            dataSource={(filteredSales.length > 0 ? filteredSales : sales).filter(sale => !sale.pedido_id)}
             rowKey="id" 
             rowSelection={{
               selectedRowKeys: selectedSaleIds,
