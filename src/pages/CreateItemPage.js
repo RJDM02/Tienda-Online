@@ -260,7 +260,7 @@ const CreateItemPage = () => {
             data.append('precio', formData.precio);
             data.append('cantidad', formData.cantidad);
             data.append('distribucion_stock', JSON.stringify(stockPayload(formData.distribucion_stock)));
-            data.append('costo', formData.costo);
+            if (isSuperAdmin) data.append('costo', formData.costo);
             data.append('descuento', formData.descuento);
             data.append('comision', formData.comision);
             data.append('condicion', formData.condicion);

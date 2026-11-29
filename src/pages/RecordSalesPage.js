@@ -1,3 +1,4 @@
+import useCostAccess from '../auth/useCostAccess';
 import { apiFetch as fetch } from '../auth/session';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Table, Spin, Alert, Tag, Button, Descriptions, Modal, Input, message, DatePicker, Grid } from 'antd';
@@ -15,6 +16,7 @@ import dayjs from 'dayjs';
 
 import { API_URL } from '../config/apiConfig';
 const RecordSalesPage = () => {
+  const isSuperAdmin = useCostAccess();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const [sales, setSales] = useState([]);
@@ -415,7 +417,7 @@ const RecordSalesPage = () => {
           >
             {!isMobile && 'Detalles'}
           </Button>
-          <Button 
+          {isSuperAdmin && (<Button
             onClick={() => handleEditCosto(record)}
             icon={<EditOutlined />}
             size={isMobile ? 'small' : 'middle'}
@@ -423,7 +425,7 @@ const RecordSalesPage = () => {
             title="Editar"
           >
             {!isMobile && 'Editar'}
-          </Button>
+          </Button>)}
           <Button
             onClick={() => openReturnModal(record)}
             icon={<RollbackOutlined />}
@@ -510,7 +512,7 @@ const RecordSalesPage = () => {
         {/* Tabla */}
         <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
           <Table 
-            columns={columns} 
+            columns={isSuperAdmin ? columns : columns.filter(column => column.key !== 'costo')}
             dataSource={filteredSales} 
             rowKey="id"
             bordered
@@ -649,7 +651,7 @@ const RecordSalesPage = () => {
         {/* Modal de Edición de Costo */}
         <Modal
           title={`Editar Costo - Venta #${currentEditId}`}
-          visible={editModalVisible}
+          visible={isSuperAdmin && editModalVisible}
           onCancel={() => setEditModalVisible(false)}
           footer={[
             <Button key="cancel" onClick={() => setEditModalVisible(false)}>

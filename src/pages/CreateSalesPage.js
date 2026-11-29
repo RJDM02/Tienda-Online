@@ -1,3 +1,5 @@
+import { isSellerRole } from '../utils/saleIdentity';
+import { submitCheckout } from '../utils/checkout';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -118,7 +120,7 @@ const CreateSalesPage = () => {
       try {
         const decoded = jwtDecode(token);
         setCurrentUser(decoded);
-        setIsManager(decoded.rol === 'Gestor de Venta');
+        setIsManager(isSellerRole(decoded.rol));
         fetchUserPoints(token);
       } catch (error) {
         console.error('Error decoding token:', error);
@@ -228,7 +230,7 @@ const CreateSalesPage = () => {
       };
 
       // Procesar cada item del carrito
-      const requests = cartItems.map((item, index) => {
+      const sales = cartItems.map((item, index) => {
         const salesData = {
           moneda_id: formData.currencyId,
           domicilio_id: formData.deliveryPointId,
@@ -267,13 +269,11 @@ const CreateSalesPage = () => {
           salesData.producto_id = item.id;
         }
 
-        return axios.post(`${API_URL}/crear_venta/`, salesData, config)
-          .then(() => {
-            setProcessedItems(prev => prev + 1);
-          });
+        return salesData;
       });
 
-      await Promise.all(requests);
+      await submitCheckout(`${API_URL}/crear_venta/`, sales, config);
+      setProcessedItems(sales.length);
       
       // Éxito: vaciar carrito, mostrar mensaje y limpiar códigos de referido
       clearCart();

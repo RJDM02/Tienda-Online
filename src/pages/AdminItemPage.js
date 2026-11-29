@@ -521,7 +521,7 @@ const AdminItemPage = () => {
       formData.append('distribucion_stock', JSON.stringify(stockPayload(editForm.distribucion_stock, editForm.operacion_stock || 'establecer', currentItem?.inventario_por_locacion || [], editForm.transferencia_stock)));
       formData.append('operacion_stock', editForm.operacion_stock || 'establecer');
       formData.append('precio', editForm.precio);
-      formData.append('costo', editForm.costo);
+      if (isSuperAdmin) formData.append('costo', editForm.costo);
     formData.append('descuento', editForm.descuento);
     formData.append('estado', editForm.estado);
     formData.append('comision', editForm.comision);

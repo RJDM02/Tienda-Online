@@ -1,3 +1,5 @@
+import { useCart } from '../context/CartContext';
+import { submitCheckout } from '../utils/checkout';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -52,6 +54,7 @@ const parseErrorMessage = (error) => {
 const CreateAdminSalesPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { clearCart } = useCart();
   
   const [currencies, setCurrencies] = useState([]);
   const [deliveryPoints, setDeliveryPoints] = useState([]);
@@ -159,9 +162,9 @@ const CreateAdminSalesPage = () => {
       clients.find(c => c.id === parseInt(formData.clientId)) : null;
 
     // Procesar cada item del carrito
-    const requests = cartItems.map((item, index) => {
+    const sales = cartItems.map((item, index) => {
       const salesData = {
-        mensajero_id: formData.messengerId,
+        mensajero_id: formData.messengerId || null,
         moneda_id: formData.currencyId,
         domicilio_id: formData.deliveryPointId,
         horario_deseado_entrega: formatLocalDateTime(formData.deliveryDateTime),
@@ -186,18 +189,12 @@ const CreateAdminSalesPage = () => {
         salesData.producto_id = item.id;
       }
 
-      const puntoVentaId = item.productData?.punto_venta || item.productData?.punto_venta_detalle?.id;
-      if (puntoVentaId) {
-        salesData.punto_venta_id = puntoVentaId;
-      }
-
-      return axios.post(`${API_URL}/crear_venta_admin/`, salesData, config)
-        .then(() => {
-          setProcessedItems(prev => prev + 1);
-        });
+      return salesData;
     });
 
-    await Promise.all(requests);
+    await submitCheckout(`${API_URL}/crear_venta_admin/`, sales, config);
+    setProcessedItems(sales.length);
+    clearCart();
     
     setSuccess(true);
     setOpenSnackbar(true);

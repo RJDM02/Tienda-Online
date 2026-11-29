@@ -1,3 +1,4 @@
+import { isSellerRole } from '../utils/saleIdentity';
 import React, { useState } from 'react';
 import {
   Badge,
@@ -80,7 +81,7 @@ const CarBuy = () => {
     
     try {
       const decoded = jwtDecode(token);
-      return decoded.rol === 'Gestor de Venta';
+      return isSellerRole(decoded.rol);
     } catch (error) {
       console.error('Error decoding token:', error);
       return false;

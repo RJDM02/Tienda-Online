@@ -1,3 +1,4 @@
+import useCostAccess from '../auth/useCostAccess';
 import StockDistribution, { stockPayload, stockTotal } from '../components/StockDistribution';
 import { apiFetch as fetch } from '../auth/session';
 import { useState, useEffect } from 'react';
@@ -20,6 +21,7 @@ import NewVariationAlert from '../components/NewVariationAlert';
 
 import { API_BASE_URL, API_URL } from '../config/apiConfig';
 const CreateVariacionPage = () => {
+  const isSuperAdmin = useCostAccess();
   const { itemId } = useParams();
   const [formData, setFormData] = useState({
     color: '',
@@ -160,7 +162,7 @@ const CreateVariacionPage = () => {
       formDataToSend.append('precio', formData.precio);
       formDataToSend.append('modelo', formData.modelo);
       formDataToSend.append('ubicacion', formData.ubicacion);
-      formDataToSend.append('costo', formData.costo);
+      if (isSuperAdmin) formDataToSend.append('costo', formData.costo || 0);
       formDataToSend.append('cantidad', formData.cantidad);
       formDataToSend.append('distribucion_stock', JSON.stringify(stockPayload(formData.distribucion_stock)));
       formDataToSend.append('condicion', formData.condicion);
@@ -424,7 +426,7 @@ const CreateVariacionPage = () => {
                   sx={textFieldStyles}
                 />
                 
-                <TextField
+                {isSuperAdmin && (<TextField
                   label="Costo"
                   variant="outlined"
                   type="number"
@@ -434,7 +436,7 @@ const CreateVariacionPage = () => {
                   inputProps={{ min: 0, step: "0.01" }}
                   disabled={loading.form || loading.initialData}
                   sx={textFieldStyles}
-                />
+                />)}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

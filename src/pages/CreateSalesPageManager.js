@@ -1,3 +1,5 @@
+import { saleItemKey } from '../utils/saleIdentity';
+import { submitCheckout } from '../utils/checkout';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -112,7 +114,7 @@ const CreateSalesPageManager = () => {
     // Inicializar precios con el precio final que llega desde el carrito
     const initialPrices = {};
     cartItems.forEach(item => {
-      initialPrices[item.id] = item.price;
+      initialPrices[saleItemKey(item)] = item.price;
     });
     setProductPrices(initialPrices);
 
@@ -158,9 +160,8 @@ const CreateSalesPageManager = () => {
       const selectedCurrency = currencies.find(c => c.id === parseInt(formData.currencyId));
       const selectedDeliveryPoint = deliveryPoints.find(d => d.id === parseInt(formData.deliveryPointId));
 
-      // Procesar cada item del carrito de forma secuencial para evitar bloqueos
-      // al vender variaciones que actualizan tambien el stock del producto padre.
-      for (const [index, item] of cartItems.entries()) {
+      // Enviar todas las unidades juntas; el servidor confirma el carrito completo.
+      const sales = cartItems.map((item, index) => {
         const salesData = {
           moneda_id: formData.currencyId,
           domicilio_id: formData.deliveryPointId,
@@ -170,7 +171,7 @@ const CreateSalesPageManager = () => {
           vuelto: index === 0 ? (parseFloat(formData.vuelto) || 0) : 0,
           cantidad: 1,
           gestor_id: currentUser.user_id,
-          precio_gestor: parseFloat(productPrices[item.id]) || 0,
+          precio_gestor: parseFloat(productPrices[saleItemKey(item)]) || 0,
           nombre_cliente: formData.clientName,
           telefono_cliente: formData.clientPhone,
           entrega_a_tercero: formData.deliveryToAnotherPerson,
@@ -185,15 +186,11 @@ const CreateSalesPageManager = () => {
           salesData.producto_id = item.id;
         }
 
-        const puntoVentaId = item.productData?.punto_venta || item.productData?.punto_venta_detalle?.id;
-        if (puntoVentaId) {
-          salesData.punto_venta_id = puntoVentaId;
-        }
+        return salesData;
+      });
+      await submitCheckout(`${API_URL}/crear_venta/`, sales, config);
+      setProcessedItems(sales.length);
 
-        await axios.post(`${API_URL}/crear_venta/`, salesData, config);
-        setProcessedItems(prev => prev + 1);
-      }
-      
       // Éxito: vaciar carrito y mostrar mensaje
       clearCart();
       setSuccess(true);
@@ -416,8 +413,8 @@ const CreateSalesPageManager = () => {
                             step: "0.01",
                             min: "0"
                           }}
-                          value={productPrices[item.id] || ''}
-                          onChange={(e) => handlePriceChange(item.id, e.target.value)}
+                          value={productPrices[saleItemKey(item)] || ''}
+                          onChange={(e) => handlePriceChange(saleItemKey(item), e.target.value)}
                           required
                           sx={styles.textField}
                           helperText="Precio acordado con el cliente"
