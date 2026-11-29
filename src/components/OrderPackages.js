@@ -8,6 +8,10 @@ export const eligibleOrderLines = (order, action) => order.lineas.filter(line =>
   line.estado === orderActionState[action] && (action !== 'reembolsar' || !line.reembolso_confirmado));
 const labels = { procesar: 'Procesar', cancelar: 'Cancelar', devolver: 'Devolver', editar: 'Asignar entrega', reembolsar: 'Confirmar reembolso' };
 const money = (totals, key) => Object.entries(totals).map(([currency, amounts]) => `${amounts[key]} ${currency}`).join(' / ');
+const requestAuth = () => {
+  const token = localStorage.getItem('authToken');
+  return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
+};
 
 export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCost, couriers = [], deliveries = [] }) {
   const [messageApi, messageHolder] = message.useMessage();
@@ -27,7 +31,7 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    apiClient.get(`${API_URL}/pedidos/`, { params: { ambito: scope, pagina: page, buscar: search } })
+    apiClient.get(`${API_URL}/pedidos/`, { ...requestAuth(), params: { ambito: scope, pagina: page, buscar: search } })
       .then(response => { if (alive) { setData(response.data); setError(''); } })
       .catch(() => { if (alive) setError('No se pudieron cargar los pedidos.'); })
       .finally(() => { if (alive) setLoading(false); });
@@ -52,7 +56,7 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
       if (delivery !== undefined) payload.domicilio_id = delivery;
     }
     try {
-      await apiClient.patch(`${API_URL}/pedidos/${order.id}/accion/`, payload);
+      await apiClient.patch(`${API_URL}/pedidos/${order.id}/accion/`, payload, requestAuth());
       setOperation(null); setPage(1); setRefresh(value => value + 1);
       onChanged?.(); messageApi.success('Pedido actualizado');
     } catch (failure) {

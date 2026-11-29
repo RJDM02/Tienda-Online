@@ -31,6 +31,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  localStorage.clear();
+  localStorage.setItem('authToken', 'admin-access');
   apiClient.get.mockResolvedValue({ data: { results: [order], count: 1 } });
   apiClient.patch.mockResolvedValue({ data: order });
 });
@@ -46,7 +48,7 @@ test('a partial return submits only selected processed units', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining(order.id), {
     accion: 'devolver', lineas: [1], motivo: 'No funciona'
-  }));
+  }, { headers: { Authorization: 'Bearer admin-access' } }));
   await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
 });
 
@@ -62,10 +64,11 @@ test('refund confirmation requires the payment reference and sends no stock acti
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByRole('button', { name: 'Confirmar' })).toBeDisabled();
   fireEvent.change(within(dialog).getByLabelText('Referencia del pago'), { target: { value: 'Transferencia 123' } });
+  localStorage.setItem('authToken', 'renewed-access');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining(order.id), {
     accion: 'reembolsar', lineas: [4], referencia: 'Transferencia 123'
-  }));
+  }, { headers: { Authorization: 'Bearer renewed-access' } }));
 });
 
 test('a rejected operation keeps the selection open and does not report success', async () => {
@@ -77,4 +80,14 @@ test('a rejected operation keeps the selection open and does not report success'
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1));
   expect(onChanged).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+test.each(['Administrador', 'Super_Administrador'])('%s sends credentials when listing orders', async rol => {
+  localStorage.setItem('userData', JSON.stringify({ rol }));
+  render(<OrderPackages scope="pendientes" />);
+  await screen.findByRole('button', { name: 'Procesar' });
+  expect(apiClient.get).toHaveBeenCalledWith(expect.stringContaining('/pedidos/'), {
+    headers: { Authorization: 'Bearer admin-access' },
+    params: { ambito: 'pendientes', pagina: 1, buscar: '' }
+  });
 });
