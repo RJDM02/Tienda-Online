@@ -1,4 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
+import { avatarSrc } from '../utils/avatar';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -220,7 +221,7 @@ const DataClientePage = () => {
                     <div className="flex flex-col items-center mb-6">
                       <Avatar 
                         alt={clientData.username} 
-                        src={clientData.imagen ? require(`../assets/${clientData.imagen}.png`) : null}
+                        src={avatarSrc(clientData.imagen)}
                         sx={{ width: 120, height: 120, marginBottom: '0.75rem' }}
                       />
                       <Typography variant="h5" className="font-bold">{clientData.username}</Typography>

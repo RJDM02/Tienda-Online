@@ -201,7 +201,7 @@ const RecordSalesPage = () => {
   };
 
   const getStatusTag = (estado) => {
-    let color = '';
+    let color;
     switch (estado) {
       case 'procesado':
         color = 'blue';

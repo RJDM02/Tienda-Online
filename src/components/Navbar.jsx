@@ -1,4 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
+import { avatarSrc as resolveAvatar } from '../utils/avatar';
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -352,7 +353,7 @@ function Navbar({ onShowLogin }) {
   const getAvatarSrc = () => {
     if (!userData?.imagen) return null;
     try {
-      return require(`../assets/${userData.imagen}.png`);
+      return resolveAvatar(userData.imagen);
     } catch {
       return null;
     }

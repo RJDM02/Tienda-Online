@@ -1,70 +1,67 @@
-# Getting Started with Create React App
+﻿# Frontend de Videojuegos Habana
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+React con Vite. La compilación sigue generando `build/`, compatible con
+`backend/scripts/deploy_update.sh` y con el alojamiento estático de Nginx.
 
-## Available Scripts
+## Instalación y comprobaciones
 
-In the project directory, you can run:
+Node 20.19+ (rama 20) o Node 22.13+; el VPS usa 20.20.2.
 
-### `npm start`
+```bash
+npm ci
+npm test -- --runInBand
+npm run lint
+npm run build
+npm audit
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+Para comprobar el bundle en un navegador, después de compilar:
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+```bash
+npx playwright install chromium
+npm run test:browser
+```
 
-### `npm test`
+Si ya está instalado Google Chrome, se puede usar `PW_BROWSER_CHANNEL=chrome`
+en lugar de descargar Chromium. Las pruebas de navegador simulan las respuestas
+del API y bloquean las solicitudes externas: no crean ventas en producción.
+Comprueban carga de rutas y permisos de navegación; las reglas de negocio se
+validan con las suites de frontend y backend.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+`npm start` abre el servidor de desarrollo en http://localhost:3000.
+`npm run preview` sirve la compilación para revisarla localmente.
+Estos servidores se enlazan a la interfaz local y no sustituyen Nginx.
 
-### `npm run build`
+## Configuración de despliegue
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Se conservan los archivos `.env`, `.env.production` y sus variantes locales.
+Vite expone al navegador únicamente estas dos variables públicas existentes:
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+- `REACT_APP_API_BASE_URL`: origen del backend, sin `/api` al final.
+- `REACT_APP_BUILD_ID`: identificador opcional de la publicación.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+No colocar secretos en esas variables. Las opciones anteriores de CRA, como
+`DISABLE_ESLINT_PLUGIN`, no se utilizan. ESLint se ejecuta con `npm run lint`.
+El HTML de entrada está en `index.html`; `public/` contiene archivos estáticos.
+Los componentes JSX usan extensión `.jsx`; se mantienen las importaciones sin extensión.
 
-### `npm run eject`
+## Pruebas y dependencias
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Jest y Babel tienen configuración independiente de Vite. Se conservan las pruebas
+de sesiones, permisos, inventario, pedidos y devoluciones. Hay comprobaciones
+adicionales para las imágenes de perfil y la lectura del Excel exportado.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+SheetJS se instala desde su distribución oficial fijada en `package-lock.json`.
+Los cambios de dependencias se revisan y prueban antes de publicar; no usar
+`npm audit fix --force` como parte del despliegue.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+Los `overrides` de `glob` y `minimatch` corrigen dependencias transitivas de Jest
+y de su instrumentación de cobertura. Mantenerlos hasta que esas herramientas
+adopten versiones corregidas; al cambiarlos, ejecutar también
+`npm test -- --runInBand --coverage --coverageReporters=text-summary`.
+La cobertura informada corresponde a los módulos ejercitados por las pruebas,
+no a todas las pantallas de la aplicación.
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+El script de despliegue conserva `npm ci`, `npm run build` y `build/index.html`.
+Antes de publicar, ejecutar también las pruebas del backend con su configuración
+de base de datos de pruebas. Esta migración no requiere migraciones de Django.

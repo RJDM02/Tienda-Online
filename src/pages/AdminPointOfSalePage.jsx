@@ -641,7 +641,7 @@ const AdminPointOfSalePage = () => {
                         {transferencia.producto_nombre || transferencia.variacion_modelo}
                       </div>
                       <div className="text-sm text-gray-500">
-                        {transferencia.origen_nombre} -> {transferencia.destino_nombre}
+                        {transferencia.origen_nombre} {'->'} {transferencia.destino_nombre}
                       </div>
                       {transferencia.creado_por_nombre && (
                         <div className="text-xs text-gray-400 mt-1">Por {transferencia.creado_por_nombre}</div>
