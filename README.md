@@ -7,6 +7,16 @@ React con Vite. La compilación sigue generando `build/`, compatible con
 
 Node 20.19+ (rama 20) o Node 22.13+; el VPS usa 20.20.2.
 
+Vite está fijado exactamente en **8.3.8**. En el VPS, QEMU no expone SSSE3 ni
+SSE4.1; el analizador de imports incluido en Vite 8.4.0 falla allí con
+`Wasm SIMD unsupported`. No actualizar esa versión sin validar primero la
+compatibilidad y la auditoría de dependencias.
+
+En un equipo x86-64, `npm run test:build-no-simd` compila con SSE4.1 y SSSE3
+deshabilitados en V8 para reproducir esta limitación. Con 8.4.0 reproduce el
+error; con 8.3.8 la compilación completa pasa. Esta comprobación no sustituye
+la validación del candidato en el VPS y no modifica la configuración de su CPU.
+
 ```bash
 npm ci
 npm test -- --runInBand
