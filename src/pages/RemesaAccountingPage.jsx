@@ -1,3 +1,4 @@
+import { RemesaDelivery } from '../components/RemesaPayout';
 import { apiFetch as fetch } from '../auth/session';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Statistic, Table, Typography, message } from 'antd';
@@ -89,12 +90,13 @@ function RemesaAccountingPage() {
         </div>
       ),
     },
-    { title: 'Monto Depositado', dataIndex: 'monto', key: 'monto', width: 140 },
-    { title: 'Monto Entregado', dataIndex: 'monto_entrega', key: 'monto_entrega', width: 140 },
-    { title: 'Ganancia', dataIndex: 'ganancia', key: 'ganancia', width: 130 },
-    { title: 'Ganancia Gestor', dataIndex: 'ganancia_gestor', key: 'ganancia_gestor', width: 150 },
-    { title: 'Ganancia Admin Remesas', dataIndex: 'ganancia_admin_remesas', key: 'ganancia_admin_remesas', width: 190 },
-    { title: 'Ganancia Super Admin', dataIndex: 'ganancia_super_admin', key: 'ganancia_super_admin', width: 180 },
+    { title: 'Depositado (USD)', dataIndex: 'monto', key: 'monto', width: 140 },
+    { title: 'Importe entregado', key: 'importe_entrega', width: 240, render: (_, record) => <RemesaDelivery remesa={record} /> },
+    { title: 'Base entregada (USD)', dataIndex: 'monto_entrega', key: 'monto_entrega', width: 160 },
+    { title: 'USD - Ganancia', dataIndex: 'ganancia', key: 'ganancia', width: 130 },
+    { title: 'USD - Ganancia Gestor', dataIndex: 'ganancia_gestor', key: 'ganancia_gestor', width: 150 },
+    { title: 'USD - Ganancia Admin Remesas', dataIndex: 'ganancia_admin_remesas', key: 'ganancia_admin_remesas', width: 190 },
+    { title: 'USD - Ganancia Super Admin', dataIndex: 'ganancia_super_admin', key: 'ganancia_super_admin', width: 180 },
   ];
 
   return (
@@ -105,7 +107,7 @@ function RemesaAccountingPage() {
             Contabilidad Remesas
           </Typography.Title>
           <Typography.Text type="secondary">
-            Solo incluye remesas en estado entregado.
+            Solo incluye remesas entregadas. Los depositos, importes base y ganancias se expresan en USD; la entrega real indica su moneda.
           </Typography.Text>
 
           <Form form={filterForm} layout="vertical" onFinish={loadData} style={{ marginTop: 20 }}>
@@ -159,7 +161,7 @@ function RemesaAccountingPage() {
 
         <Row gutter={[12, 12]} className="mb-4">
           <Col xs={24} sm={12} md={8} lg={4}><Card><Statistic title="Monto Depositado" value={totals.monto} precision={2} /></Card></Col>
-          <Col xs={24} sm={12} md={8} lg={4}><Card><Statistic title="Monto Entregado" value={totals.montoEntrega} precision={2} /></Card></Col>
+          <Col xs={24} sm={12} md={8} lg={4}><Card><Statistic title="Base entregada (USD)" value={totals.montoEntrega} precision={2} /></Card></Col>
           <Col xs={24} sm={12} md={8} lg={4}><Card><Statistic title="Ganancia" value={totals.ganancia} precision={2} /></Card></Col>
           <Col xs={24} sm={12} md={8} lg={4}><Card><Statistic title="Ganancia Gestor" value={totals.gestor} precision={2} /></Card></Col>
           <Col xs={24} sm={12} md={8} lg={4}><Card><Statistic title="Ganancia Admin Remesas" value={totals.admin} precision={2} /></Card></Col>

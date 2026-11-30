@@ -1,5 +1,81 @@
 const { test, expect } = require('@playwright/test');
 
+async function loginRemittanceAdmin(page) {
+  await page.addInitScript(() => {
+    const user = { user_id: 1, username: 'prueba', rol: 'Super_Administrador', exp: Math.floor(Date.now() / 1000) + 3600 };
+    localStorage.setItem('userData', JSON.stringify(user));
+    localStorage.setItem('authToken', `e30.${btoa(JSON.stringify(user))}.test`);
+  });
+}
+
+test('CUP remittance shows quote and retries with the same request ID without changing USD base', async ({ page }) => {
+  const posted = [];
+  let quoteRequests = 0;
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/api/remesa/**', async route => {
+    const url = new URL(route.request().url());
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (url.pathname.endsWith('/cotizacion-cup/')) {
+      quoteRequests += 1;
+      expect(route.request().headers().authorization).toContain('Bearer ');
+      return route.fulfill({ json: { id: 'quote-1', tasa: '400.1250', fecha: new Date().toISOString(), consultada: new Date().toISOString() }, headers });
+    }
+    if (url.pathname.endsWith('/crear/')) {
+      posted.push(route.request().postDataJSON());
+      return route.fulfill({ status: posted.length === 1 ? 503 : 201, json: posted.length === 1 ? { detail: 'Reintente la misma solicitud' } : { id: 123 }, headers });
+    }
+    return route.fallback();
+  });
+  await loginRemittanceAdmin(page);
+  await page.goto('/remesa-crear');
+  await page.getByLabel('Destinatario', { exact: true }).fill('Ana');
+  await page.getByLabel('Teléfono Destinatario').fill('55555555');
+  await page.getByLabel('DNI/Cédula').fill('12345678901');
+  await page.getByLabel('Domicilio', { exact: true }).fill('Calle 1');
+  await page.getByLabel('Monto depositado (USD)').fill('105');
+  await page.getByLabel('Monto neto a entregar (base USD)').fill('100');
+  await page.getByText('Entregar en USD', { exact: true }).click();
+  await page.getByText('Entregar en CUP', { exact: true }).click();
+  await expect(page.getByText('Entregar al destinatario: 40012.50 CUP')).toBeVisible();
+  await page.getByRole('button', { name: 'Crear Remesa', exact: true }).click();
+  await expect.poll(() => ({ posts: posted.length, quotes: quoteRequests, errors })).toEqual({ posts: 1, quotes: 1, errors: [] });
+  await expect(page.getByText('Reintente la misma solicitud')).toBeVisible();
+  await page.getByRole('button', { name: 'Crear Remesa', exact: true }).click();
+  await expect(page.getByText('Remesa #123 creada correctamente')).toBeVisible();
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toEqual(posted[0]);
+  expect(posted[0]).toMatchObject({ monto: 105, monto_entrega: 100, moneda_entrega: 'CUP', cotizacion_id: 'quote-1' });
+  expect(posted[0].solicitud_id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(errors).toEqual([]);
+});
+
+test('remittance funds display separate balances and deposits target the chosen currency', async ({ page }) => {
+  let deposited;
+  await page.route('**/api/remesa/fondo/**', async route => {
+    const url = new URL(route.request().url());
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (route.request().method() === 'POST') {
+      deposited = route.request().postDataJSON();
+      return route.fulfill({ json: { mensaje: 'Deposito aplicado' }, headers });
+    }
+    const currency = url.searchParams.get('moneda');
+    return route.fulfill({ json: { moneda: currency, monto: currency === 'CUP' ? '20000' : '1000', depositos: [] }, headers });
+  });
+  await loginRemittanceAdmin(page);
+  await page.goto('/remesa-fondos');
+  await expect(page.locator('.ant-statistic-title', { hasText: 'Fondo USD' })).toBeVisible();
+  await expect(page.locator('.ant-statistic-title', { hasText: 'Fondo CUP' })).toBeVisible();
+  await page.locator('.ant-select-selection-item', { hasText: 'Fondo USD' }).click();
+  await page.locator('.ant-select-item-option-content', { hasText: 'Fondo CUP' }).click();
+  await page.getByRole('spinbutton').fill('5000');
+  await page.getByRole('button', { name: 'Depositar', exact: true }).click();
+  await expect.poll(() => deposited).toEqual({ monto: 5000, moneda: 'CUP' });
+  await expect(page.getByText('Historial de depositos CUP')).toBeVisible();
+});
+
 test.beforeEach(async ({ page }) => {
   // Never send requests or create sales in the production backend during this smoke test.
   await page.route('**/*', async route => {

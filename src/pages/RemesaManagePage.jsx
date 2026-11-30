@@ -1,3 +1,4 @@
+import { RemesaDelivery } from '../components/RemesaPayout';
 import { apiFetch as fetch } from '../auth/session';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Button, Card, Col, DatePicker, Form, Input, message, Modal, Row, Select, Table, Tag, Typography } from 'antd';
@@ -233,7 +234,7 @@ function RemesaManagePage() {
         render: (value) => <Tag color={estadoTagColor[value] || 'default'}>{value || 'pendiente'}</Tag>,
       },
       {
-        title: 'Monto Depositado',
+        title: 'Depositado (USD)',
         key: 'monto',
         dataIndex: 'monto',
         width: 140,
@@ -244,7 +245,7 @@ function RemesaManagePage() {
         key: 'monto_entrega',
         dataIndex: 'monto_entrega',
         width: 150,
-        render: (value) => <strong>{value || 0}</strong>,
+        render: (_, record) => <RemesaDelivery remesa={record} />,
       },
       {
         title: 'Acciones',

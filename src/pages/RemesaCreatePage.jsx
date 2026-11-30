@@ -3,14 +3,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AutoComplete, Button, Card, Col, DatePicker, Form, Input, InputNumber, Row, Select, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { API_BASE_URL } from '../config/apiConfig';
+import RemesaPayout from '../components/RemesaPayout';
 
 function RemesaCreatePage() {
   const token = localStorage.getItem('authToken');
+  const [messageApi, messageHolder] = message.useMessage();
   const [form] = Form.useForm();
 
   const [mensajeros, setMensajeros] = useState([]);
   const [loadingMensajeros, setLoadingMensajeros] = useState(false);
   const [saving, setSaving] = useState(false);
+  const pendingRequest = useRef(null);
   const [destinatarioOptions, setDestinatarioOptions] = useState([]);
   const [telefonoOptions, setTelefonoOptions] = useState([]);
   const [destinatarioValue, setDestinatarioValue] = useState('');
@@ -51,7 +54,7 @@ function RemesaCreatePage() {
         }
       } catch (error) {
         if (mounted) {
-          message.error(error.message || 'Error cargando mensajeros');
+          messageApi.error(error.message || 'Error cargando mensajeros');
         }
       } finally {
         if (mounted) {
@@ -65,7 +68,7 @@ function RemesaCreatePage() {
     return () => {
       mounted = false;
     };
-  }, [canPickMensajero, token]);
+  }, [canPickMensajero, token, messageApi]);
 
   const onFinish = async (values) => {
     setSaving(true);
@@ -78,12 +81,17 @@ function RemesaCreatePage() {
         direccion: values.direccion?.trim(),
         monto: values.monto,
         monto_entrega: values.monto_entrega,
+        moneda_entrega: values.moneda_entrega || 'USD',
+        ...(values.moneda_entrega === 'CUP' ? { cotizacion_id: values.cotizacion_id } : {}),
         nota: values.nota ? values.nota.trim() : null,
       };
 
       if (values.mensajero) {
         payload.mensajero = values.mensajero;
       }
+      const fingerprint = JSON.stringify(payload);
+      if (pendingRequest.current?.fingerprint !== fingerprint) pendingRequest.current = { fingerprint, id: crypto.randomUUID() };
+      payload.solicitud_id = pendingRequest.current.id;
 
       const response = await fetch(`${API_BASE_URL}/api/remesa/crear/`, {
         method: 'POST',
@@ -99,14 +107,15 @@ function RemesaCreatePage() {
         throw new Error(data?.detail || JSON.stringify(data) || 'No se pudo crear la remesa');
       }
 
-      message.success(`Remesa #${data.id} creada correctamente`);
+      messageApi.success(`Remesa #${data.id} creada correctamente`);
+      pendingRequest.current = null;
       form.resetFields();
       setDestinatarioValue('');
       setTelefonoValue('');
       setDestinatarioOptions([]);
       setTelefonoOptions([]);
     } catch (error) {
-      message.error(error.message || 'Error al crear remesa');
+      messageApi.error(error.message || 'Error al crear remesa');
     } finally {
       setSaving(false);
     }
@@ -155,7 +164,7 @@ function RemesaCreatePage() {
         const clientes = await fetchClientes({ destinatario: value.trim() });
         setDestinatarioOptions(buildOptions(clientes));
       } catch (error) {
-        message.error(error.message || 'Error buscando clientes');
+        messageApi.error(error.message || 'Error buscando clientes');
       } finally {
         setSearchingDestinatario(false);
       }
@@ -175,7 +184,7 @@ function RemesaCreatePage() {
         const clientes = await fetchClientes({ telefono: value.trim() });
         setTelefonoOptions(buildPhoneOptions(clientes));
       } catch (error) {
-        message.error(error.message || 'Error buscando clientes');
+        messageApi.error(error.message || 'Error buscando clientes');
       } finally {
         setSearchingTelefono(false);
       }
@@ -225,7 +234,7 @@ function RemesaCreatePage() {
         fillClienteFields(clientes[0]);
       }
     } catch (error) {
-      message.error(error.message || 'Error autocompletando cliente');
+      messageApi.error(error.message || 'Error autocompletando cliente');
     }
   };
 
@@ -238,6 +247,7 @@ function RemesaCreatePage() {
 
   return (
     <div className="min-h-screen bg-[#f7f5ed] p-2 md:p-4">
+      {messageHolder}
       <div className="max-w-full mx-auto">
         <Card
           className="mb-4"
@@ -256,6 +266,7 @@ function RemesaCreatePage() {
             onFinish={onFinish}
             initialValues={{
               fecha_entrega: dayjs(),
+              moneda_entrega: 'USD',
             }}
             style={{ marginTop: 20 }}
           >
@@ -351,18 +362,18 @@ function RemesaCreatePage() {
               </Col>
 
               <Col xs={24} sm={12} md={8} lg={6}>
-                <Form.Item name="monto" label="Monto Depositado" rules={[{ required: true, message: 'Ingrese el monto depositado' }]}>
-                  <InputNumber className="w-full" min={0} step={0.01} placeholder="0.00" />
+                <Form.Item name="monto" label="Monto depositado (USD)" rules={[{ required: true, message: 'Ingrese el monto depositado' }]}>
+                  <InputNumber className="w-full" min={0.01} precision={2} step={0.01} placeholder="0.00" />
                 </Form.Item>
               </Col>
 
               <Col xs={24} sm={12} md={8} lg={6}>
                 <Form.Item
                   name="monto_entrega"
-                  label="Monto Entregado"
+                  label="Monto neto a entregar (base USD)"
                   rules={[{ required: true, message: 'Ingrese el monto entregado' }]}
                 >
-                  <InputNumber className="w-full" min={0} step={0.01} placeholder="0.00" />
+                  <InputNumber className="w-full" min={0.01} precision={2} step={0.01} placeholder="0.00" />
                 </Form.Item>
               </Col>
 
@@ -387,6 +398,7 @@ function RemesaCreatePage() {
               </Col>
             </Row>
 
+            <RemesaPayout form={form} />
             <Row justify="end" gutter={10}>
               <Col>
                 <Button

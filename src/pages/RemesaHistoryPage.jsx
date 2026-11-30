@@ -1,3 +1,4 @@
+import { RemesaDelivery } from '../components/RemesaPayout';
 import { apiFetch as fetch } from '../auth/session';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Table, Tag, Typography, message } from 'antd';
@@ -38,6 +39,7 @@ function RemesaHistoryPage() {
   const mapRows = (data) => {
     if (isHistoryEndpointRole) {
       return (Array.isArray(data) ? data : []).map((item) => ({
+        ...item,
         id: item.remesa,
         destinatario: item.destinatario || '-',
         telefono_destinatario: item.telefono_destinatario || '-',
@@ -54,6 +56,7 @@ function RemesaHistoryPage() {
     }
 
     return (Array.isArray(data) ? data : []).map((item) => ({
+      ...item,
       id: item.id,
       destinatario: item.destinatario || '-',
       telefono_destinatario: item.telefono_destinatario || '-',
@@ -162,7 +165,7 @@ function RemesaHistoryPage() {
       render: (value) => <Tag color={estadoTagColor[value] || 'default'}>{value || '-'}</Tag>,
     },
     {
-      title: 'Monto Depositado',
+      title: 'Depositado (USD)',
       dataIndex: 'monto',
       key: 'monto',
       width: 120,
@@ -173,7 +176,7 @@ function RemesaHistoryPage() {
       dataIndex: 'monto_entrega',
       key: 'monto_entrega',
       width: 140,
-      render: (value) => <strong>{value || '-'}</strong>,
+      render: (_, record) => <RemesaDelivery remesa={record} />,
     },
     {
       title: 'Nota',

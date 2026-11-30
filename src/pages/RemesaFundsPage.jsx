@@ -1,20 +1,24 @@
 import { apiFetch as fetch } from '../auth/session';
 import { useEffect, useState } from 'react';
-import { Button, Card, Col, InputNumber, Row, Statistic, Table, Typography, message } from 'antd';
+import { Button, Card, Col, InputNumber, Select, Row, Statistic, Table, Typography, message } from 'antd';
 import { API_BASE_URL } from '../config/apiConfig';
 
 function RemesaFundsPage() {
   const token = localStorage.getItem('authToken');
+  const [messageApi, messageHolder] = message.useMessage();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [fondo, setFondo] = useState(null);
+  const [funds, setFunds] = useState({});
+  const [moneda, setMoneda] = useState('USD');
+  const fondo = funds[moneda];
   const [monto, setMonto] = useState(null);
 
   const loadFondo = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/remesa/fondo/`, {
+      const entries = await Promise.all(['USD', 'CUP'].map(async currency => {
+      const response = await fetch(`${API_BASE_URL}/api/remesa/fondo/?moneda=${currency}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -25,9 +29,11 @@ function RemesaFundsPage() {
         throw new Error(data?.detail || 'No se pudo obtener el fondo');
       }
 
-      setFondo(data);
+      return [currency, data];
+      }));
+      setFunds(Object.fromEntries(entries));
     } catch (error) {
-      message.error(error.message || 'Error cargando fondo');
+      messageApi.error(error.message || 'Error cargando fondo');
     } finally {
       setLoading(false);
     }
@@ -40,7 +46,7 @@ function RemesaFundsPage() {
 
   const depositar = async () => {
     if (!monto || Number(monto) <= 0) {
-      message.warning('Ingrese un monto válido para depositar');
+      messageApi.warning('Ingrese un monto válido para depositar');
       return;
     }
 
@@ -52,7 +58,7 @@ function RemesaFundsPage() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ monto }),
+        body: JSON.stringify({ monto, moneda }),
       });
 
       const data = await response.json();
@@ -60,11 +66,11 @@ function RemesaFundsPage() {
         throw new Error(data?.detail || JSON.stringify(data) || 'No se pudo depositar');
       }
 
-      message.success(data?.mensaje || 'Depósito aplicado');
+      messageApi.success(data?.mensaje || 'Depósito aplicado');
       setMonto(null);
       await loadFondo();
     } catch (error) {
-      message.error(error.message || 'Error depositando fondo');
+      messageApi.error(error.message || 'Error depositando fondo');
     } finally {
       setSaving(false);
     }
@@ -82,7 +88,7 @@ function RemesaFundsPage() {
       dataIndex: 'monto',
       key: 'monto',
       width: 150,
-      render: (value) => <strong>{value}</strong>,
+      render: (value) => <strong>{value} {moneda}</strong>,
     },
     {
       title: 'Fecha',
@@ -94,6 +100,7 @@ function RemesaFundsPage() {
 
   return (
     <div className="min-h-screen bg-[#f7f5ed] p-2 md:p-4">
+      {messageHolder}
       <div className="max-w-full mx-auto">
         <Card
           className="mb-4"
@@ -108,20 +115,22 @@ function RemesaFundsPage() {
           </Typography.Text>
 
           <Row gutter={[16, 16]} style={{ marginTop: 20 }}>
-            <Col xs={24} md={10} lg={8}>
+            {['USD', 'CUP'].map(currency => <Col xs={24} md={12} key={currency}>
               <Card style={{ borderRadius: 14, background: '#fafafa', borderColor: '#e5e7eb' }}>
-                <Statistic title="Saldo Actual" value={Number(fondo?.monto || 0)} precision={2} />
+                <Statistic title={`Fondo ${currency}`} value={Number(funds[currency]?.monto || 0)} precision={2} suffix={currency} />
                 <Typography.Text type="secondary">
-                  Última renovación: {fondo?.ultima_renovacion ? new Date(fondo.ultima_renovacion).toLocaleString() : '-'}
+                  Último movimiento: {funds[currency]?.ultima_renovacion ? new Date(funds[currency].ultima_renovacion).toLocaleString() : '-'}
                 </Typography.Text>
               </Card>
-            </Col>
+            </Col>)}
 
-            <Col xs={24} md={14} lg={16}>
+            <Col xs={24}>
               <Card style={{ borderRadius: 14, borderColor: '#e5e7eb' }}>
                 <Typography.Text style={{ display: 'block', marginBottom: 10 }}>
                   Monto Depositado
                 </Typography.Text>
+                <Select aria-label="Moneda del fondo" value={moneda} onChange={value => { setMoneda(value); setMonto(null); }}
+                  options={['USD', 'CUP'].map(value => ({ value, label: `Fondo ${value}` }))} style={{ width: 180, marginBottom: 12 }} />
                 <Row gutter={10}>
                   <Col xs={24} sm={14} md={12} lg={10}>
                     <InputNumber
@@ -157,7 +166,7 @@ function RemesaFundsPage() {
             columns={depositColumns}
             bordered
             pagination={{ showSizeChanger: true }}
-            title={() => 'Historial de Depósitos'}
+            title={() => `Historial de depositos ${moneda}`}
           />
         </div>
       </div>
