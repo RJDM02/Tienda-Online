@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -32,17 +32,17 @@ const AdminConditionPage = () => {
   const [newCondicion, setNewCondicion] = useState({ nombre: '' });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Listar todas las condiciones
-  const fetchCondiciones = async () => {
+  const fetchCondiciones = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -75,7 +75,7 @@ const AdminConditionPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Crear nueva condición
   const handleCreateCondicion = async (e) => {
@@ -153,7 +153,7 @@ const AdminConditionPage = () => {
   // Cargar condiciones al montar el componente
   useEffect(() => {
     fetchCondiciones();
-  }, []);
+  }, [fetchCondiciones]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

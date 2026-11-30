@@ -1,6 +1,6 @@
 import { isSellerRole } from '../utils/saleIdentity';
 import { submitCheckout } from '../utils/checkout';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -143,9 +143,9 @@ const CreateSalesPage = () => {
     const urlParams = new URLSearchParams(window.location.search);
     const refParam = urlParams.get('ref');
     
-    // Priorizar el código de la URL sobre el del carrito
-    if (refParam && !formData.referidoId) {
-      setFormData(prev => ({
+    // Usar el código de la URL solo si el carrito no proporciona uno.
+    if (refParam) {
+      setFormData(prev => prev.referidoId ? prev : ({
         ...prev,
         referidoId: refParam
       }));
@@ -703,7 +703,7 @@ const CreateSalesPage = () => {
       </Snackbar>
 
       <Snackbar
-        open={success}
+        open={success && openSnackbar}
         autoHideDuration={3000}
         onClose={handleCloseSnackbar}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}

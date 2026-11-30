@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {  
   Alert, 
@@ -50,16 +50,16 @@ const AdminWorkerPage = () => {
     correo: ''
   });
 
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
-  const fetchWorkers = async () => {
+  const fetchWorkers = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -91,7 +91,7 @@ const AdminWorkerPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   const fetchWorkerDetails = async (id) => {
     const token = getAuthToken();
@@ -240,7 +240,7 @@ const AdminWorkerPage = () => {
 
   useEffect(() => {
     fetchWorkers();
-  }, []);
+  }, [fetchWorkers]);
 
   const handleCloseAlert = () => {
     setError(null);

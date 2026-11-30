@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Table, Button, message, Spin } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import axios from '../auth/apiClient';
@@ -23,16 +23,16 @@ const NotificationsPage = () => {
   const isSuperAdmin = userData && (userData.rol === 'Super_Administrador');
 
   // Obtener el endpoint correcto según el rol
-  const getEndpoint = () => {
+  const getEndpoint = useCallback(() => {
     if (isSuperAdmin) return `${API_URL}/listar_notificaciones_super_administrador/`;
     if (isAdmin || isRemesasAdmin) return `${API_URL}/listar_notificaciones_administrador/`;
     if (isManager) return `${API_URL}/listar_notificaciones_gestor/`;
     if (isCourier) return `${API_URL}/listar_notificaciones_mensajero/`;
     return null;
-  };
+  }, [isSuperAdmin, isAdmin, isRemesasAdmin, isManager, isCourier]);
 
   // Fetch notifications
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
       const endpoint = getEndpoint();
@@ -59,7 +59,7 @@ const NotificationsPage = () => {
       setError('Error al cargar las notificaciones');
       setLoading(false);
     }
-  };
+  }, [getEndpoint, token]);
 
   // Delete notification
   const handleDeleteNotification = async (id) => {
@@ -81,7 +81,7 @@ const NotificationsPage = () => {
 
   useEffect(() => {
     fetchNotifications();
-  }, []);
+  }, [fetchNotifications]);
 
   // Columns for the table
   const columns = [

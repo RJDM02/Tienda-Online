@@ -1,5 +1,5 @@
 import OrderPackages from '../components/OrderPackages';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Table, Button, Space, message, Modal, Descriptions, Form, Input, Select, DatePicker, Card, Row, Col, Tag } from 'antd';
 import axios from '../auth/apiClient';
 import moment from 'moment';
@@ -29,7 +29,7 @@ const AdminSalesPage = () => {
   const [saleDetails, setSaleDetails] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [couriers, setCouriers] = useState([]);
-  const [currencies, setCurrencies] = useState([]);
+
   const [form] = Form.useForm();
   const [filterForm] = Form.useForm();
   const [editingSaleId, setEditingSaleId] = useState(null);
@@ -50,7 +50,7 @@ const AdminSalesPage = () => {
     
     fetchSales();
     fetchCouriers();
-    fetchCurrencies();
+
     fetchDomicilios();
   }, []);
 
@@ -89,19 +89,7 @@ const AdminSalesPage = () => {
     }
   };
 
-  const fetchCurrencies = async () => {
-    try {
-      const token = localStorage.getItem('authToken');
-      const response = await axios.get(`${API_URL}/listar_moneda/`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      setCurrencies(response.data);
-    } catch (error) {
-      message.error('Error al cargar las monedas');
-    }
-  };
+
 
   const fetchDomicilios = async () => {
     try {

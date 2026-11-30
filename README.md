@@ -32,6 +32,17 @@ validan con las suites de frontend y backend.
 `npm run preview` sirve la compilación para revisarla localmente.
 Estos servidores se enlazan a la interfaz local y no sustituyen Nginx.
 
+`npm run build` ejecuta primero ESLint con `--max-warnings=0`: cualquier error o
+advertencia detiene la publicación antes de compilar. Las pantallas se cargan
+mediante `React.lazy`; las rutas protegidas conservan sus controles de acceso.
+El grupo `framework` permite compartir React y el router entre las pantallas.
+
+La optimización redujo el JavaScript necesario para abrir el inicio de 3,50 MB a
+aproximadamente 603 KB (suma de los módulos requeridos por esa pantalla; no incluye
+imágenes ni CSS). Las pruebas de navegador comprueban también navegación entre
+pantallas, ausencia de descargas administrativas en el inicio y consultas sin
+bucles después de actualizar el estado.
+
 ## Configuración de despliegue
 
 Se conservan los archivos `.env`, `.env.production` y sus variantes locales.

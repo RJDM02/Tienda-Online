@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Search,
   Filter,
@@ -22,17 +22,14 @@ import moment from 'moment';
 import * as XLSX from 'xlsx';
 
 import { API_URL } from '../config/apiConfig';
-const AccountingManagerPage = () => {
-  // Helpers para agrupar visualmente las ventas pertenecientes al mismo pedido
-  const getDomicilioCosto = (item) => {
+const getDomicilioCosto = (item) => {
     if (item.tipo === 'producto') {
       return item.datos_producto?.domicilio_costo ?? 0;
     }
     return item.datos_variacion?.domicilio_costo ?? 0;
   };
 
-  // Cada registro con domicilio_costo > 0 inicia un nuevo grupo; los siguientes con costo 0 pertenecen al mismo envío.
-  const addGroupLabels = (data) => {
+const addGroupLabels = (data) => {
     const ordered = [...data].sort((a, b) => a.id - b.id);
     let currentGroup = 0;
     const map = new Map();
@@ -50,6 +47,13 @@ const AccountingManagerPage = () => {
       groupLabel: map.get(item.id) || 'Pedido'
     }));
   };
+
+const AccountingManagerPage = () => {
+  // Helpers para agrupar visualmente las ventas pertenecientes al mismo pedido
+
+
+  // Cada registro con domicilio_costo > 0 inicia un nuevo grupo; los siguientes con costo 0 pertenecen al mismo envío.
+
 
   const [accountingData, setAccountingData] = useState([]);
   const [filteredData, setFilteredData] = useState([]);

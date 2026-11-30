@@ -48,14 +48,14 @@ const AdminCategoriesPage = () => {
   });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Fetch todas las categorías
   const fetchCategories = useCallback(async () => {
@@ -98,7 +98,7 @@ const AdminCategoriesPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  }, [navigate]);
+  }, [getAuthToken, navigate]);
 
   // Fetch detalles de una categoría específica
   const fetchCategoryDetails = async (id) => {

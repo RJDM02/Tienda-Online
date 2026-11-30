@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React from 'react';
+
 import emailjs from '@emailjs/browser';
 
 import { API_URL } from '../config/apiConfig';

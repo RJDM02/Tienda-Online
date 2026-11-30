@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 
 const ModalEditCliente = ({ open, onClose, userData, onEditSuccess, isLoading, apiBaseUrl }) => {

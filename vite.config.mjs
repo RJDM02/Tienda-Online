@@ -16,6 +16,16 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'build', emptyOutDir: true, manifest: true,
       target: ['chrome87', 'edge88', 'firefox78', 'safari14'],
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{
+              name: 'framework',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
+            }],
+          },
+        },
+      },
     },
   };
 });

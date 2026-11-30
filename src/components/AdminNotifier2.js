@@ -1,7 +1,7 @@
-import emailjs from '@emailjs/browser';
-import { jwtDecode } from 'jwt-decode';
 
-import { API_BASE_URL } from '../config/apiConfig';
+
+
+
 const AdminNotifier2 = {
   /*
   sendNewSaleNotification: async (saleData, saleType = 'gestor') => {

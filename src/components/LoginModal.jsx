@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X, Eye, EyeOff } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import '../styles/vjh-theme.css';

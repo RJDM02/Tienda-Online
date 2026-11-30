@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Snackbar,
@@ -30,7 +30,6 @@ import SearchIcon from '@mui/icons-material/Search';
 
 import { API_URL } from '../config/apiConfig';
 const MessengerListPage = () => {
-  const [deliveries, setDeliveries] = useState([]);
   const [groupedDeliveries, setGroupedDeliveries] = useState([]);
   const [filteredDeliveries, setFilteredDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -147,7 +146,6 @@ const MessengerListPage = () => {
         estado: 'pendiente'
       }));
 
-      setDeliveries(formattedData);
       
       // Agrupar entregas
       const grouped = groupDeliveries(formattedData);
@@ -166,12 +164,10 @@ const MessengerListPage = () => {
     fetchDeliveries();
   }, [fetchDeliveries]);
 
-  useEffect(() => {
-    applyFilters();
-  }, [filter, selectedDate, groupedDeliveries]);
 
 
-  const applyFilters = () => {
+
+  const applyFilters = useCallback(() => {
     let filtered = [...groupedDeliveries];
 
     if (filter === 'today') {
@@ -183,7 +179,11 @@ const MessengerListPage = () => {
     }
 
     setFilteredDeliveries(filtered);
-  };
+  }, [groupedDeliveries, filter, selectedDate]);
+
+  useEffect(() => {
+    applyFilters();
+  }, [filter, selectedDate, groupedDeliveries, applyFilters]);
 
   const handleFilterChange = (event) => {
     setFilter(event.target.value);

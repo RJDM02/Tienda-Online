@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -65,16 +65,16 @@ const AdminPointOfSalePage = () => {
   const [transferSearch, setTransferSearch] = useState('');
   const [transferItems, setTransferItems] = useState([]);
 
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
-  const fetchPuntosVenta = async () => {
+  const fetchPuntosVenta = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -103,9 +103,9 @@ const AdminPointOfSalePage = () => {
     } finally {
       setLoading(prev => ({ ...prev, list: false }));
     }
-  };
+  }, [getAuthToken, navigate]);
 
-  const fetchEncargadosDisponibles = async () => {
+  const fetchEncargadosDisponibles = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -120,14 +120,9 @@ const AdminPointOfSalePage = () => {
       // La lista de encargados es informativa; si falla no bloquea la pantalla
       console.error('Error al obtener encargados de punto de venta:', err);
     }
-  };
+  }, [getAuthToken]);
 
-  useEffect(() => {
-    fetchPuntosVenta();
-    fetchEncargadosDisponibles();
-    fetchInventario();
-    fetchTransferencias();
-  }, []);
+
 
   const handleCloseAlert = () => {
     setError(null);
@@ -141,7 +136,7 @@ const AdminPointOfSalePage = () => {
     activo: form.activo,
   });
 
-  const fetchInventario = async () => {
+  const fetchInventario = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -155,9 +150,9 @@ const AdminPointOfSalePage = () => {
     } catch (err) {
       console.error('Error al obtener inventario por ubicacion:', err);
     }
-  };
+  }, [getAuthToken]);
 
-  const fetchTransferencias = async () => {
+  const fetchTransferencias = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -171,7 +166,14 @@ const AdminPointOfSalePage = () => {
     } catch (err) {
       console.error('Error al obtener transferencias:', err);
     }
-  };
+  }, [getAuthToken]);
+
+  useEffect(() => {
+    fetchPuntosVenta();
+    fetchEncargadosDisponibles();
+    fetchInventario();
+    fetchTransferencias();
+  }, [fetchEncargadosDisponibles, fetchInventario, fetchPuntosVenta, fetchTransferencias]);
 
   const handleCreatePuntoVenta = async (e) => {
     e.preventDefault();

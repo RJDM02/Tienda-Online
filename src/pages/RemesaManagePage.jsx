@@ -1,6 +1,6 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Col, DatePicker, Form, Input, message, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { useEffect, useMemo, useState, useCallback } from 'react';
+import { Button, Card, Col, DatePicker, Form, Input, message, Modal, Row, Select, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { API_BASE_URL } from '../config/apiConfig';
 
@@ -121,7 +121,7 @@ function RemesaManagePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openEditModal = (row) => {
+  const openEditModal = useCallback((row) => {
     setEditingRow(row);
     editForm.setFieldsValue({
       estado: row.estado || 'pendiente',
@@ -131,7 +131,7 @@ function RemesaManagePage() {
       motivo_cancelacion: '',
     });
     setEditOpen(true);
-  };
+  }, [editForm]);
 
   const closeEditModal = () => {
     setEditOpen(false);
@@ -262,7 +262,7 @@ function RemesaManagePage() {
         ),
       },
     ],
-    []
+    [openEditModal]
   );
 
   return (

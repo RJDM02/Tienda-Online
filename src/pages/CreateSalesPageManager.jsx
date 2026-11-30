@@ -1,6 +1,6 @@
 import { saleItemKey } from '../utils/saleIdentity';
 import { submitCheckout } from '../utils/checkout';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -66,7 +66,7 @@ const CreateSalesPageManager = () => {
   const [processedItems, setProcessedItems] = useState(0);
   
   // Obtener los items del carrito
-  const cartItems = location.state?.cartItems || [];
+  const cartItems = useMemo(() => location.state?.cartItems || [], [location.state?.cartItems]);
   
   // Estado para los precios personalizados de cada producto
   const [productPrices, setProductPrices] = useState({});
@@ -614,7 +614,7 @@ const CreateSalesPageManager = () => {
       </Snackbar>
 
       <Snackbar
-        open={success}
+        open={success && openSnackbar}
         autoHideDuration={3000}
         onClose={handleCloseSnackbar}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}

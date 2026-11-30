@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -32,17 +32,17 @@ const AdminDivisaPage = () => {
   const [newMoneda, setNewMoneda] = useState({ nombre: '', cambio: '' });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Listar todas las monedas
-  const fetchMonedas = async () => {
+  const fetchMonedas = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -75,7 +75,7 @@ const AdminDivisaPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Obtener detalles de una moneda
   const fetchMonedaDetails = async (id) => {
@@ -228,7 +228,7 @@ const AdminDivisaPage = () => {
   // Cargar monedas al montar el componente
   useEffect(() => {
     fetchMonedas();
-  }, []);
+  }, [fetchMonedas]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

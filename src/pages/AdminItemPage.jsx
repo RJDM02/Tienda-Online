@@ -80,17 +80,17 @@ const AdminItemPage = () => {
   const isSuperAdmin = userData && (userData.rol === 'Super_Administrador');
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Construir URL de la API con los filtros actuales
-  const buildApiUrl = (baseUrl = `${API_URL}/listar_item_all/`) => {
+  const buildApiUrl = useCallback((baseUrl = `${API_URL}/listar_item_all/`) => {
     const params = new URLSearchParams();
     
     // Agregar cada filtro si tiene valor
@@ -112,9 +112,56 @@ const AdminItemPage = () => {
     }
     
     return `${baseUrl}?${params.toString()}`;
-  };
+  }, [isSuperAdmin]);
 
   // Obtener datos iniciales (categorías, subcategorías, condiciones, etc.)
+  const fetchItems = useCallback(async (url) => {
+    const token = getAuthToken();
+    if (!token) return;
+
+    if (isLoadingMore.current) return;
+
+    setLoading(prev => ({...prev, list: true}));
+    isLoadingMore.current = true;
+    setError(null);
+
+    try {
+      const apiUrl = url || buildApiUrl();
+      const response = await fetch(apiUrl, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem('authToken');
+        navigate('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error('Error al obtener los productos');
+      }
+
+      const data = await response.json();
+
+      if (url && url.includes('page=')) {
+        setItems(prev => [...prev, ...data.results]);
+      } else {
+        setItems(data.results);
+      }
+
+      setNextPageUrl(data.next);
+      setHasMore(!!data.next);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(prev => ({...prev, list: false}));
+      isLoadingMore.current = false;
+    }
+  }, [buildApiUrl, getAuthToken, navigate]);
+
   const fetchInitialData = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
@@ -192,55 +239,10 @@ const AdminItemPage = () => {
     } finally {
       setLoading(prev => ({...prev, initialData: false}));
     }
-  }, []);
+  }, [fetchItems, getAuthToken]);
 
   // Obtener productos
-  const fetchItems = useCallback(async (url) => {
-    const token = getAuthToken();
-    if (!token) return;
 
-    if (isLoadingMore.current) return;
-    
-    setLoading(prev => ({...prev, list: true}));
-    isLoadingMore.current = true;
-    setError(null);
-
-    try {
-      const apiUrl = url || buildApiUrl();
-      const response = await fetch(apiUrl, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (response.status === 401) {
-        localStorage.removeItem('authToken');
-        navigate('/login');
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error('Error al obtener los productos');
-      }
-
-      const data = await response.json();
-      
-      if (url && url.includes('page=')) {
-        setItems(prev => [...prev, ...data.results]);
-      } else {
-        setItems(data.results);
-      }
-      
-      setNextPageUrl(data.next);
-      setHasMore(!!data.next);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(prev => ({...prev, list: false}));
-      isLoadingMore.current = false;
-    }
-  }, []);
 
   // Cargar más productos
   const loadMoreItems = useCallback(() => {

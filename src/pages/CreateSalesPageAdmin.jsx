@@ -1,6 +1,6 @@
 import { useCart } from '../context/CartContext';
 import { submitCheckout } from '../utils/checkout';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -84,7 +84,6 @@ const CreateAdminSalesPage = () => {
     clientPhone: ''
   });
   
-  const [currentUser, setCurrentUser] = useState(null);
   const [openSnackbar, setOpenSnackbar] = useState(false);
   const [phoneError, setPhoneError] = useState('');
 
@@ -92,8 +91,7 @@ const CreateAdminSalesPage = () => {
     const token = localStorage.getItem('authToken');
     if (token) {
       try {
-        const decoded = jwtDecode(token);
-        setCurrentUser(decoded);
+        jwtDecode(token);
       } catch (error) {
         console.error('Error decoding token:', error);
         localStorage.removeItem('authToken');
@@ -585,7 +583,7 @@ const CreateAdminSalesPage = () => {
       </Snackbar>
 
       <Snackbar
-        open={success}
+        open={success && openSnackbar}
         autoHideDuration={3000}
         onClose={handleCloseSnackbar}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}

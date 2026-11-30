@@ -31,8 +31,9 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "jest",
-    "lint": "eslint src",
-    "test:browser": "playwright test"
+    "lint": "eslint src --max-warnings=0",
+    "test:browser": "playwright test",
+    "prebuild": "npm run lint"
   },
   "browserslist": {
     "production": [

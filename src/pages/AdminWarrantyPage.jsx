@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -30,17 +30,17 @@ const AdminWarrantyPage = () => {
   const [newGarantia, setNewGarantia] = useState({ tiempo: '' });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Listar todas las garantías
-  const fetchGarantias = async () => {
+  const fetchGarantias = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -73,7 +73,7 @@ const AdminWarrantyPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Crear nueva garantía
   const handleCreateGarantia = async (e) => {
@@ -151,7 +151,7 @@ const AdminWarrantyPage = () => {
   // Cargar garantías al montar el componente
   useEffect(() => {
     fetchGarantias();
-  }, []);
+  }, [fetchGarantias]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

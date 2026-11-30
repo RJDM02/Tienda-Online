@@ -1,23 +1,8 @@
 import { apiFetch as fetch } from '../auth/session';
 import { avatarSrc } from '../utils/avatar';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Snackbar,
-  Alert,
-  Modal,
-  Box,
-  Typography,
-  Button,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  Avatar,
-  Divider,
-  Chip,
-  Tabs,
-  Tab
-} from '@mui/material';
+import { Snackbar, Alert, Modal, Box, Typography, Button, Accordion, AccordionSummary, AccordionDetails, Avatar, Divider, Chip } from '@mui/material';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import PhoneIcon from '@mui/icons-material/Phone';
 import HomeIcon from '@mui/icons-material/Home';
@@ -57,7 +42,6 @@ const DataClientePage = () => {
   const [openPendientesModal, setOpenPendientesModal] = useState(false);
   const [openHistorialModal, setOpenHistorialModal] = useState(false);
   const [openReferidosModal, setOpenReferidosModal] = useState(false);
-  const [tabValue, setTabValue] = useState(0); // Para tabs dentro del modal de referidos
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -152,9 +136,7 @@ const DataClientePage = () => {
   const handleOpenReferidosModal = () => setOpenReferidosModal(true);
   const handleCloseReferidosModal = () => setOpenReferidosModal(false);
 
-  const handleTabChange = (event, newValue) => {
-    setTabValue(newValue);
-  };
+
 
   // Calcular ganancia total de referidos
   const calcularGananciaTotalReferidos = () => {

@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Snackbar } from '@mui/material';
 import BubbleChartIcon from '@mui/icons-material/BubbleChart';
@@ -49,7 +49,7 @@ const ProductInventoryAgingPage = () => {
     fetchAnalyticsData(limit);
   }, [fetchAnalyticsData, limit]);
 
-  const products = analyticsData?.productos || [];
+  const products = useMemo(() => analyticsData?.productos || [], [analyticsData?.productos]);
 
   const barData = useMemo(() => {
     const fallback = products.map((product) => ({

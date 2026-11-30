@@ -1,7 +1,7 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Statistic, Table, Typography, message } from 'antd';
-import dayjs from 'dayjs';
+
 import { API_BASE_URL } from '../config/apiConfig';
 
 const { RangePicker } = DatePicker;

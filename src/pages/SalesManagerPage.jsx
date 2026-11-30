@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Snackbar,
@@ -101,7 +101,7 @@ const SalesManagerPage = () => {
   }, [navigate]);
 
   // Funcion para filtrar el historial por mes y quincena
-  const filterHistorial = (month, quincena) => {
+  const filterHistorial = useCallback((month, quincena) => {
     const filtered = (managerData.historial_venta || [])
       .filter(venta => {
         if (!venta.fecha) return false;
@@ -121,11 +121,11 @@ const SalesManagerPage = () => {
       .sort((a, b) => (parseLocalDate(b.fecha)?.getTime() || 0) - (parseLocalDate(a.fecha)?.getTime() || 0));
 
     setFilteredHistorial(filtered);
-  };
+  }, [managerData.historial_venta]);
 
   useEffect(() => {
     filterHistorial(monthFilter, quincenaFilter);
-  }, [monthFilter, quincenaFilter, managerData.historial_venta]);
+  }, [monthFilter, quincenaFilter, managerData.historial_venta, filterHistorial]);
 
   const getStatusConfig = (estado) => {
     switch (estado) {

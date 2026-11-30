@@ -1,58 +1,62 @@
-import React, { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
-import HomePage from './pages/HomePage';
-import ShopPage from './pages/ShopPage';
-import RegisterPage from './pages/RegisterPage';
+
 import LoginModal from './components/LoginModal';
 import PrivateRoute from './components/PrivateRoute'; 
-import CreateCategoryPage from './pages/CreateCategoryPage'; 
-import CreateSubcategoryPage from './pages/CreateSubcategoryPage';
-import AdminCategoriesPage from './pages/AdminCategoriesPage';
-import AdminSubcategoriesPage from './pages/AdminSubcategoryPage';
-import CreateWorkerPage from './pages/CreateWorkerPage';
-import AdminWorkerPage from './pages/AdminWorkerPage';
-import AdminClientPage from './pages/AdminClientPage';
-import CreateItemPage from './pages/CreateItemPage';
-import AdminItemPage from './pages/AdminItemPage';
-import AdminItemImagesPage from './pages/AdminItemImagesPage'; 
-import AdminVariacionPage from './pages/AdminVariacionPage';
-import CreateVariacionPage from './pages/CreateVariacionPage';
-import AdminDivisaPage from './pages/AdminDivisaPage';
-import AdminDeliveryPage from './pages/AdminDeliveryPage';
-import ProductView from './pages/ProductView';
-import AdminGiftPage from './pages/AdminGiftPage';
-import AdminWarrantyPage from './pages/AdminWarrantyPage';
-import AdminCouponPage from './pages/AdminCouponPage';
-import CreateSalesPage from './pages/CreateSalesPage';
-import AdminSalesPage from './pages/AdminSalesPage';
-import RecordSalesPage from './pages/RecordSalesPage';
-import MessengerListPage from './pages/MessengerListPage';
-import SalesManagerPage from './pages/SalesManagerPage';
-import DataClientePage from './pages/DataClientePage';
-import AdminConditionPage from './pages/AdminConditionPage';
-import AccountingManagerPage from './pages/AccountingManagerPage';
-import AccountingAdminPage from './pages/AccountingAdminPage';
+
 import { CartProvider } from './context/CartContext';
-import RecordsSalesManagerPage from './pages/RecordsSalesManagerPage';
-import NotificationsPage from './pages/NotificationsPage';
-import StatisticsPage from './pages/StatisticsPage';
-import ProductInventoryAgingPage from './pages/ProductInventoryAgingPage';
-import AdminHomePage from './pages/AdminHomePage';
-import AdminReturnsPage from './pages/AdminReturnsPage';
-import AccountingAdminPageManager from './pages/AccountingAdminPageManager';
-import CreateSalesPageAdmin from './pages/CreateSalesPageAdmin';
-import CreateSalesPageManager from './pages/CreateSalesPageManager';
-import AccountingClientReferidosPage from './pages/AccountingClientReferidosPage';
-import InfoManagerPage from './pages/InfoManagerPage';
-import RemesaCreatePage from './pages/RemesaCreatePage';
-import RemesaHistoryPage from './pages/RemesaHistoryPage';
-import RemesaFundsPage from './pages/RemesaFundsPage';
-import RemesaManagePage from './pages/RemesaManagePage';
-import RemesaAccountingPage from './pages/RemesaAccountingPage';
-import RemesaClientCreatePage from './pages/RemesaClientCreatePage';
-import AdminPointOfSalePage from './pages/AdminPointOfSalePage';
+
 import './App.css';
+
+const HomePage = lazy(() => import('./pages/HomePage'));
+const ShopPage = lazy(() => import('./pages/ShopPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const CreateCategoryPage = lazy(() => import('./pages/CreateCategoryPage'));
+const CreateSubcategoryPage = lazy(() => import('./pages/CreateSubcategoryPage'));
+const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'));
+const AdminSubcategoriesPage = lazy(() => import('./pages/AdminSubcategoryPage'));
+const CreateWorkerPage = lazy(() => import('./pages/CreateWorkerPage'));
+const AdminWorkerPage = lazy(() => import('./pages/AdminWorkerPage'));
+const AdminClientPage = lazy(() => import('./pages/AdminClientPage'));
+const CreateItemPage = lazy(() => import('./pages/CreateItemPage'));
+const AdminItemPage = lazy(() => import('./pages/AdminItemPage'));
+const AdminItemImagesPage = lazy(() => import('./pages/AdminItemImagesPage'));
+const AdminVariacionPage = lazy(() => import('./pages/AdminVariacionPage'));
+const CreateVariacionPage = lazy(() => import('./pages/CreateVariacionPage'));
+const AdminDivisaPage = lazy(() => import('./pages/AdminDivisaPage'));
+const AdminDeliveryPage = lazy(() => import('./pages/AdminDeliveryPage'));
+const ProductView = lazy(() => import('./pages/ProductView'));
+const AdminGiftPage = lazy(() => import('./pages/AdminGiftPage'));
+const AdminWarrantyPage = lazy(() => import('./pages/AdminWarrantyPage'));
+const AdminCouponPage = lazy(() => import('./pages/AdminCouponPage'));
+const CreateSalesPage = lazy(() => import('./pages/CreateSalesPage'));
+const AdminSalesPage = lazy(() => import('./pages/AdminSalesPage'));
+const RecordSalesPage = lazy(() => import('./pages/RecordSalesPage'));
+const MessengerListPage = lazy(() => import('./pages/MessengerListPage'));
+const SalesManagerPage = lazy(() => import('./pages/SalesManagerPage'));
+const DataClientePage = lazy(() => import('./pages/DataClientePage'));
+const AdminConditionPage = lazy(() => import('./pages/AdminConditionPage'));
+const AccountingManagerPage = lazy(() => import('./pages/AccountingManagerPage'));
+const AccountingAdminPage = lazy(() => import('./pages/AccountingAdminPage'));
+const RecordsSalesManagerPage = lazy(() => import('./pages/RecordsSalesManagerPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const StatisticsPage = lazy(() => import('./pages/StatisticsPage'));
+const ProductInventoryAgingPage = lazy(() => import('./pages/ProductInventoryAgingPage'));
+const AdminHomePage = lazy(() => import('./pages/AdminHomePage'));
+const AdminReturnsPage = lazy(() => import('./pages/AdminReturnsPage'));
+const AccountingAdminPageManager = lazy(() => import('./pages/AccountingAdminPageManager'));
+const CreateSalesPageAdmin = lazy(() => import('./pages/CreateSalesPageAdmin'));
+const CreateSalesPageManager = lazy(() => import('./pages/CreateSalesPageManager'));
+const AccountingClientReferidosPage = lazy(() => import('./pages/AccountingClientReferidosPage'));
+const InfoManagerPage = lazy(() => import('./pages/InfoManagerPage'));
+const RemesaCreatePage = lazy(() => import('./pages/RemesaCreatePage'));
+const RemesaHistoryPage = lazy(() => import('./pages/RemesaHistoryPage'));
+const RemesaFundsPage = lazy(() => import('./pages/RemesaFundsPage'));
+const RemesaManagePage = lazy(() => import('./pages/RemesaManagePage'));
+const RemesaAccountingPage = lazy(() => import('./pages/RemesaAccountingPage'));
+const RemesaClientCreatePage = lazy(() => import('./pages/RemesaClientCreatePage'));
+const AdminPointOfSalePage = lazy(() => import('./pages/AdminPointOfSalePage'));
 
 function App() {
   const [showLogin, setShowLogin] = useState(false);
@@ -63,6 +67,7 @@ function App() {
         <div className="App">
           <Navbar onShowLogin={() => setShowLogin(true)} />
           
+          <Suspense fallback={<div role="status" aria-live="polite" className="p-6 text-center">Cargando página...</div>}>
           <Routes>
             <Route path="/" element={<HomePage onShowLogin={() => setShowLogin(true)} />} />
             <Route path="/shop" element={<ShopPage />} />
@@ -424,6 +429,7 @@ function App() {
               }
             />
           </Routes>
+          </Suspense>
           
           <LoginModal 
             open={showLogin} 

@@ -1,6 +1,6 @@
 import { apiFetch as fetch } from '../auth/session';
 import { avatarSrc as resolveAvatar } from '../utils/avatar';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar,
@@ -46,7 +46,7 @@ import { Search, User, Bell, Menu as MenuGlyph, X } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import ModalEditCliente from '../components/ModalEditCliente';
 import CarBuy from './CarBuy';
-import { useCart } from '../context/CartContext';
+
 import { jwtDecode } from 'jwt-decode';
 import { isAuthSession, logoutAuthSession } from '../auth/session';
 import { useSessionSnapshot } from '../auth/useSessionSnapshot';
@@ -73,7 +73,6 @@ function Navbar({ onShowLogin }) {
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const { totalItems } = useCart();
 
   const isHome = location.pathname === '/';
   const isStoreRoute = isHome
@@ -91,8 +90,15 @@ function Navbar({ onShowLogin }) {
     setMobileSearchOpen(false);
   }, [location.pathname]);
 
+  // Función para limpiar la sesión
+  const cleanSession = useCallback(() => {
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('userData');
+    setUserData(null);
+  }, []);
+
   // Función para verificar y limpiar sesión si el token es inválido
-  const checkTokenAndCleanSession = () => {
+  const checkTokenAndCleanSession = useCallback(() => {
     const token = localStorage.getItem('authToken');
 
     // Si no hay token, limpiamos la sesión
@@ -116,14 +122,7 @@ function Navbar({ onShowLogin }) {
       cleanSession();
       return false;
     }
-  };
-
-  // Función para limpiar la sesión
-  const cleanSession = () => {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('userData');
-    setUserData(null);
-  };
+  }, [cleanSession]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -139,7 +138,7 @@ function Navbar({ onShowLogin }) {
         setUserData(JSON.parse(storedUserData));
       }
     }
-  }, [location.pathname]);
+  }, [checkTokenAndCleanSession, location.pathname]);
 
   const decodeToken = () => {
     if (!checkTokenAndCleanSession()) {
@@ -213,7 +212,6 @@ function Navbar({ onShowLogin }) {
   const isManager = userData && (userData.rol === 'Gestor de Venta');
   const isPosManager = userData && (userData.rol === 'Encargado de Punto de Venta');
   const isRemesasClient = userData && (userData.rol === 'Cliente_Remesas');
-  const isClient = userData && (userData.rol === 'Cliente');
   const isAdminPanelUser = isAdmin || isCourier || isManager || isRemesasAdmin || isPosManager;
 
   const navigateWithReload = (path) => {

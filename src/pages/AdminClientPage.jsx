@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Alert, 
@@ -50,17 +50,17 @@ const AdminClientPage = () => {
   });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Fetch todos los clientes
-  const fetchClients = async () => {
+  const fetchClients = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -91,7 +91,7 @@ const AdminClientPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Fetch detalles de un cliente específico
   const fetchClientDetails = async (id) => {
@@ -216,7 +216,7 @@ const AdminClientPage = () => {
   // Cargar clientes al montar el componente
   useEffect(() => {
     fetchClients();
-  }, []);
+  }, [fetchClients]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

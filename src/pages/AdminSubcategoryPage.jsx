@@ -1,21 +1,7 @@
 import { apiFetch as fetch } from '../auth/session';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Button, 
-  CircularProgress, 
-  Alert, 
-  Snackbar, 
-  Dialog, 
-  DialogTitle, 
-  DialogContent, 
-  DialogActions, 
-  TextField,
-  Select,
-  MenuItem,
-  InputLabel,
-  FormControl
-} from '@mui/material';
+import { Alert, Snackbar, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Select, MenuItem, InputLabel, FormControl } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
@@ -57,17 +43,17 @@ const AdminSubcategoriesPage = () => {
   });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Fetch todas las subcategorías y categorías
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -153,7 +139,7 @@ const AdminSubcategoriesPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Fetch detalles de una subcategoría específica
   const fetchSubcategoryDetails = async (id) => {
@@ -273,7 +259,7 @@ const AdminSubcategoriesPage = () => {
   // Cargar datos al montar el componente
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

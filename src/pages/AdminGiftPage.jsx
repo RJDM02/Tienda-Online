@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -39,17 +39,17 @@ const AdminGiftPage = () => {
   });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Listar todos los regalos
-  const fetchRegalos = async () => {
+  const fetchRegalos = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -82,7 +82,7 @@ const AdminGiftPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Crear nuevo regalo
   const handleCreateRegalo = async (e) => {
@@ -202,7 +202,7 @@ const AdminGiftPage = () => {
   // Cargar regalos al montar el componente
   useEffect(() => {
     fetchRegalos();
-  }, []);
+  }, [fetchRegalos]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

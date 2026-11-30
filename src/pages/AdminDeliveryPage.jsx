@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -32,17 +32,17 @@ const AdminDeliveryPage = () => {
   const [newDomicilio, setNewDomicilio] = useState({ ubicacion: '', precio: '', orden: 0 });
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Listar todos los domicilios
-  const fetchDomicilios = async () => {
+  const fetchDomicilios = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -75,7 +75,7 @@ const AdminDeliveryPage = () => {
     } finally {
       setLoading(prev => ({...prev, list: false}));
     }
-  };
+  }, [getAuthToken, navigate]);
 
   // Obtener detalles de un domicilio
   const fetchDomicilioDetails = async (id) => {
@@ -229,7 +229,7 @@ const AdminDeliveryPage = () => {
   // Cargar domicilios al montar el componente
   useEffect(() => {
     fetchDomicilios();
-  }, []);
+  }, [fetchDomicilios]);
 
   // Cerrar notificaciones
   const handleCloseAlert = () => {

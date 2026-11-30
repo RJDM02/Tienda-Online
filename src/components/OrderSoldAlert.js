@@ -125,7 +125,7 @@ const OrderSoldAlert = {
       console.log('Enviando con parámetros:', templateParams);
 
       // Enviar notificación
-      const result = await emailjs.send(
+      await emailjs.send(
         'service_3dlsoqh',
         'template_h7cx7jp',
         templateParams

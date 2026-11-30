@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from '../auth/session';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
@@ -24,7 +24,6 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { API_URL } from '../config/apiConfig';
 const AdminItemImagesPage = () => {
   const { id } = useParams(); // Obtenemos el ID del producto de la URL
-  const [productName, setProductName] = useState('Producto #' + id); // Nombre temporal hasta cargar
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState({
     images: true,
@@ -39,17 +38,17 @@ const AdminItemImagesPage = () => {
   const navigate = useNavigate();
 
   // Obtener token de autenticación
-  const getAuthToken = () => {
+  const getAuthToken = useCallback(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
       navigate('/login');
       return null;
     }
     return token;
-  };
+  }, [navigate]);
 
   // Obtener las imágenes del producto
-  const fetchImages = async () => {
+  const fetchImages = useCallback(async () => {
     const token = getAuthToken();
     if (!token) return;
 
@@ -81,11 +80,11 @@ const AdminItemImagesPage = () => {
     } finally {
       setLoading(prev => ({ ...prev, images: false }));
     }
-  };
+  }, [getAuthToken, id]);
 
   useEffect(() => {
     fetchImages();
-  }, [id]);
+  }, [fetchImages, id]);
 
   // Subir nueva imagen
   const handleUploadImage = async () => {

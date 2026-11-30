@@ -1,20 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from '../auth/apiClient';
-import {
-  Table,
-  Button,
-  Modal,
-  Typography,
-  Card,
-  message,
-  Tag,
-  Row,
-  Col,
-  Divider,
-  Input,
-  Space,
-  Statistic
-} from 'antd';
+import { Table, Button, Modal, Typography, Card, message, Tag, Row, Col, Input, Space, Statistic } from 'antd';
 import {
   EyeOutlined,
   DeleteOutlined,

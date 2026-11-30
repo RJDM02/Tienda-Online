@@ -23,6 +23,7 @@ const ChatWidget = () => {
 
   useEffect(() => {
     if (!isOpen || !chatContainerRef.current) return undefined;
+    const chatContainer = chatContainerRef.current;
 
     let destroyed = false;
 
@@ -76,7 +77,7 @@ const ChatWidget = () => {
         const nextKey = `${WEBHOOK_BASE}|${locale}`;
         if (initKeyRef.current === nextKey) return;
 
-        chatContainerRef.current.innerHTML = '';
+        chatContainer.innerHTML = '';
 
         const mod = await import(/* webpackIgnore: true */ CHAT_BUNDLE_URL);
 
@@ -89,7 +90,7 @@ const ChatWidget = () => {
         mod.createChat({
           webhookUrl: WEBHOOK_BASE,
           mode: 'fullscreen',
-          target: chatContainerRef.current,
+          target: chatContainer,
           locale,
           chatInputKey: 'chatInput',
           chatSessionKey: 'sessionId',
@@ -112,9 +113,7 @@ const ChatWidget = () => {
     return () => {
       destroyed = true;
       initKeyRef.current = null;
-      if (chatContainerRef.current) {
-        chatContainerRef.current.innerHTML = '';
-      }
+      chatContainer.innerHTML = '';
     };
   }, [isOpen]);
 

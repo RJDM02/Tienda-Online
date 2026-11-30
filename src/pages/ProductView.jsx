@@ -34,6 +34,30 @@ const style = {
   borderRadius: 2,
 };
 
+const getProductImages = (productData) => {
+    if (!productData) return [];
+
+    const productImages = productData.imagenes?.map(img => img.imagen) || [];
+
+    if (productData.variaciones) {
+      productData.variaciones.forEach(variation => {
+        if (variation.imagen && variation.cantidad > 0 && !productImages.includes(variation.imagen)) {
+          productImages.push(variation.imagen);
+        }
+      });
+    }
+
+    if (productData.video) {
+      productImages.push(productData.video);
+    }
+
+    if (productImages.length === 0) {
+      return ['https://via.placeholder.com/600x400/f3f4f6/9ca3af?text=Imagen+no+disponible'];
+    }
+
+    return productImages;
+  };
+
 const ProductView = ({ onShowLogin = () => {} }) => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -44,7 +68,6 @@ const ProductView = ({ onShowLogin = () => {} }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedModel, setSelectedModel] = useState(null);
-  const [isFavorite, setIsFavorite] = useState(false);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [loadingRelated, setLoadingRelated] = useState(false);
   const { addToCart } = useCart();
@@ -159,29 +182,7 @@ const ProductView = ({ onShowLogin = () => {} }) => {
     }
   };
 
-  const getProductImages = (productData = product) => {
-    if (!productData) return [];
 
-    const productImages = productData.imagenes?.map(img => img.imagen) || [];
-
-    if (productData.variaciones) {
-      productData.variaciones.forEach(variation => {
-        if (variation.imagen && variation.cantidad > 0 && !productImages.includes(variation.imagen)) {
-          productImages.push(variation.imagen);
-        }
-      });
-    }
-
-    if (productData.video) {
-      productImages.push(productData.video);
-    }
-
-    if (productImages.length === 0) {
-      return ['https://via.placeholder.com/600x400/f3f4f6/9ca3af?text=Imagen+no+disponible'];
-    }
-
-    return productImages;
-  };
 
   useEffect(() => {
     const fetchProductDetails = async () => {
@@ -400,7 +401,7 @@ const ProductView = ({ onShowLogin = () => {} }) => {
   };
 
   const updateSelectedVariation = (color, modelo) => {
-    const images = getProductImages();
+    const images = getProductImages(product);
 
     if (!color && !modelo) {
       setSelectedVariation(null);
@@ -429,14 +430,14 @@ const ProductView = ({ onShowLogin = () => {} }) => {
   };
 
   const nextImage = () => {
-    const images = getProductImages();
+    const images = getProductImages(product);
     setCurrentImageIndex((prevIndex) =>
       prevIndex === images.length - 1 ? 0 : prevIndex + 1
     );
   };
 
   const prevImage = () => {
-    const images = getProductImages();
+    const images = getProductImages(product);
     setCurrentImageIndex((prevIndex) =>
       prevIndex === 0 ? images.length - 1 : prevIndex - 1
     );
@@ -567,7 +568,7 @@ const ProductView = ({ onShowLogin = () => {} }) => {
     return null;
   }
 
-  const images = getProductImages();
+  const images = getProductImages(product);
   const { garantia, regalo: regaloRaw } = getWarrantyAndGiftInfo();
   // regalo_nombre puede llegar como lista (vacia si no hay regalo)
   const regalo = (Array.isArray(regaloRaw) ? regaloRaw.filter(Boolean).join(", ") : regaloRaw) || null;

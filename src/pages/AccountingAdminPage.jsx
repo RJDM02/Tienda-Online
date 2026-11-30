@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Table, 
   Typography, 
@@ -39,18 +39,14 @@ const { Title, Text } = Typography;
 const { Option } = Select;
 const { RangePicker } = DatePicker;
 
-const AccountingAdminPage = () => {
-  // Helpers para agrupar pedidos visualmente usando la lógica de domicilio
-  const getDomicilioCosto = (item) => {
+const getDomicilioCosto = (item) => {
     if (item.tipo === 'producto') {
       return item.datos_producto?.domicilio_costo ?? 0;
     }
     return item.datos_variacion?.domicilio_costo ?? 0;
   };
 
-  // Genera etiquetas de grupo para el conjunto actual:
-  // cada registro con domicilio_costo > 0 inicia un nuevo pedido; los siguientes con costo 0 pertenecen al mismo.
-  const addGroupLabels = (data) => {
+const addGroupLabels = (data) => {
     const ordered = [...data].sort((a, b) => a.id - b.id);
     let currentGroup = 0;
     const map = new Map();
@@ -68,6 +64,14 @@ const AccountingAdminPage = () => {
       groupLabel: map.get(item.id) || 'Pedido'
     }));
   };
+
+const AccountingAdminPage = () => {
+  // Helpers para agrupar pedidos visualmente usando la lógica de domicilio
+
+
+  // Genera etiquetas de grupo para el conjunto actual:
+  // cada registro con domicilio_costo > 0 inicia un nuevo pedido; los siguientes con costo 0 pertenecen al mismo.
+
 
   // Normaliza fechas a objetos dayjs; devuelve null si no es valida
   const parseFecha = (fecha) => {

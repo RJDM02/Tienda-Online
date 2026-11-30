@@ -1,23 +1,6 @@
 import { isSellerRole } from '../utils/saleIdentity';
-import React, { useState } from 'react';
-import {
-  Badge,
-  Box,
-  Button as MUIButton,
-  Divider,
-  Drawer,
-  IconButton,
-  List,
-  ListItem,
-  ListItemAvatar,
-  ListItemText,
-  Typography,
-  Avatar,
-  Chip,
-  Tooltip,
-  Slide,
-  Fade
-} from '@mui/material';
+import { useState } from 'react';
+import { Box, Drawer, List, ListItem, ListItemAvatar, ListItemText, Typography, Chip, Tooltip, Slide, Fade } from '@mui/material';
 import { ShoppingCart, Close, Add, Remove, Delete, LocalOffer } from '@mui/icons-material';
 import { useCart } from '../context/CartContext';
 import { useNavigate } from 'react-router-dom';

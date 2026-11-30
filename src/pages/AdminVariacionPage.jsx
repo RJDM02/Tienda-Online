@@ -1,7 +1,7 @@
 import StockDistribution, { stockPayload } from '../components/StockDistribution';
 import { apiFetch as fetch } from '../auth/session';
 import { API_URL } from '../config/apiConfig';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { 
   Alert,
@@ -67,6 +67,35 @@ const AdminVariacionPage = () => {
   const [imageFile, setImageFile] = useState(null);
   const navigate = useNavigate();
 
+
+
+  const fetchVariaciones = useCallback(async () => {
+    try {
+      setLoading(prev => ({...prev, list: true}));
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        throw new Error('No estás autenticado');
+      }
+
+      const response = await fetch(`${API_URL}/listar_variaciones_x_item/${itemId}/`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al obtener las variaciones');
+      }
+
+      const data = await response.json();
+      setVariaciones(data.variaciones);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(prev => ({...prev, list: false}));
+    }
+  }, [itemId]);
+
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
@@ -124,34 +153,7 @@ const AdminVariacionPage = () => {
     };
 
     fetchInitialData();
-  }, [itemId]);
-
-  const fetchVariaciones = async () => {
-    try {
-      setLoading(prev => ({...prev, list: true}));
-      const token = localStorage.getItem('authToken');
-      if (!token) {
-        throw new Error('No estás autenticado');
-      }
-
-      const response = await fetch(`${API_URL}/listar_variaciones_x_item/${itemId}/`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Error al obtener las variaciones');
-      }
-
-      const data = await response.json();
-      setVariaciones(data.variaciones);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(prev => ({...prev, list: false}));
-    }
-  };
+  }, [fetchVariaciones, itemId]);
 
   const handleOpenDeleteModal = (variacion) => {
     setCurrentVariacion(variacion);
