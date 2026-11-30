@@ -13,7 +13,7 @@ const requestAuth = () => {
   return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
 };
 
-export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCost, couriers = [], deliveries = [] }) {
+export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCost, couriers = [], deliveries = [], unified = false, filters, selectedSaleIds = [], onSelectSales, externalLoading = false, onLegacyProcessed }) {
   const [messageApi, messageHolder] = message.useMessage();
   const [data, setData] = useState({ results: [], count: 0 });
   const [page, setPage] = useState(1);
@@ -27,16 +27,21 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
   const [delivery, setDelivery] = useState();
   const [saving, setSaving] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [sort, setSort] = useState('');
+  const filterKey = JSON.stringify(filters || {});
+
+  useEffect(() => { setPage(1); }, [filterKey]);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    apiClient.get(`${API_URL}/pedidos/`, { ...requestAuth(), params: { ambito: scope, pagina: page, buscar: search } })
+    apiClient.get(`${API_URL}/pedidos/`, { ...requestAuth(), params: { ambito: scope, pagina: page, buscar: search,
+      ...(unified ? { incluir_sin_pedido: '1', orden: sort, ...JSON.parse(filterKey) } : {}) } })
       .then(response => { if (alive) { setData(response.data); setError(''); } })
       .catch(() => { if (alive) setError('No se pudieron cargar los pedidos.'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [scope, page, search, revision, refresh]);
+  }, [scope, page, search, revision, refresh, unified, filterKey, sort]);
 
   function open(order, action) {
     setOperation({ order, action });
@@ -56,7 +61,16 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
       if (delivery !== undefined) payload.domicilio_id = delivery;
     }
     try {
-      await apiClient.patch(`${API_URL}/pedidos/${order.id}/accion/`, payload, requestAuth());
+      if (order.venta_legacy_id) {
+        const legacyPayload = action === 'editar'
+          ? { ...(courier !== undefined ? { mensajero_id: courier } : {}), ...(delivery !== undefined ? { domicilio_id: delivery } : {}) }
+          : { estado: action === 'procesar' ? 'procesado' : 'cancelado', ...(reason ? { motivo: reason } : {}) };
+        await apiClient.patch(`${API_URL}/editar_venta/${order.venta_legacy_id}/`, legacyPayload, requestAuth());
+        if (action === 'procesar') await onLegacyProcessed?.(order.venta_legacy_id);
+      } else {
+        await apiClient.patch(`${API_URL}/pedidos/${order.id}/accion/`, payload, requestAuth());
+      }
+      onSelectSales?.([]);
       setOperation(null); setPage(1); setRefresh(value => value + 1);
       onChanged?.(); messageApi.success('Pedido actualizado');
     } catch (failure) {
@@ -83,15 +97,28 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
 
   return <section className="bg-white rounded-2xl shadow-lg p-4 mb-6">
     {messageHolder}
-    <h2>Pedidos agrupados</h2>
+    <h2>{unified ? 'Ventas' : 'Pedidos agrupados'}</h2>
     <p>Los importes corresponden a los productos. El domicilio se gestiona por separado.</p>
-    <Input.Search placeholder="Buscar cliente, teléfono o producto" allowClear onSearch={value => { setSearch(value); setPage(1); }} />
+    {!unified && <Input.Search placeholder="Buscar cliente, teléfono o producto" allowClear onSearch={value => { setSearch(value); setPage(1); onSelectSales?.([]); }} />}
     {error && <Alert type="error" message={error} showIcon />}
-    <Table rowKey="id" loading={loading} dataSource={data.results} scroll={{ x: 950 }}
-      pagination={{ current: page, pageSize: 20, total: data.count, onChange: setPage, showSizeChanger: false }}
+    <Table rowKey="id" loading={loading || externalLoading} dataSource={data.results} scroll={{ x: unified ? 1400 : 950 }}
+      rowSelection={onSelectSales ? {
+        selectedRowKeys: data.results.filter(order => {
+          const ids = order.lineas.filter(line => line.estado === 'pendiente' && line.venta_id).map(line => line.venta_id);
+          return ids.length && ids.every(id => selectedSaleIds.includes(id));
+        }).map(order => order.id),
+        onChange: (_, rows) => onSelectSales(rows.flatMap(order => order.lineas.filter(line => line.estado === 'pendiente' && line.venta_id).map(line => line.venta_id)))
+      } : undefined}
+      onChange={(_, __, sorter, extra) => { if (extra.action === 'sort') { setSort(sorter.order ? `domicilio_${sorter.order === 'ascend' ? 'asc' : 'desc'}` : ''); setPage(1); onSelectSales?.([]); } }}
+      pagination={{ current: page, pageSize: 20, total: data.count, onChange: value => { setPage(value); onSelectSales?.([]); }, showSizeChanger: false }}
       expandable={{ expandedRowRender: order => <Table rowKey="id" dataSource={order.lineas} columns={lineColumns} pagination={false} scroll={{ x: 850 }} /> }}
       columns={[
-        { title: 'Pedido', dataIndex: 'id', render: id => <span title={id}>{id.slice(0, 8)}</span> },
+        { title: unified ? 'Venta / Pedido' : 'Pedido', dataIndex: 'id', render: (id, order) => <span title={id}>{order.venta_legacy_id ? `Venta #${order.venta_legacy_id}` : id.slice(0, 8)}</span> },
+        ...(unified ? [{ title: 'Productos', render: (_, order) => [...new Set(order.lineas.map(line => line.nombre))].join(', ') },
+          { title: 'Domicilio', key: 'domicilio', sorter: true, render: (_, order) => [...new Set(order.lineas.map(line => line.domicilio).filter(Boolean))].join(' / ') },
+          { title: 'Horario entrega', dataIndex: 'entrega', render: value => value ? new Date(value).toLocaleString() : 'Sin horario' },
+          { title: 'Mensajero', render: (_, order) => [...new Set(order.lineas.filter(line => line.estado === 'pendiente').map(line => line.detalles?.messenger || 'Sin asignar'))].join(' / ') }
+        ] : []),
         { title: 'Cliente', render: (_, order) => `${order.lineas[0]?.cliente || ''} · ${order.lineas[0]?.telefono || ''}` },
         { title: 'Estado', dataIndex: 'estado' },
         { title: 'Unidades', render: (_, order) => order.lineas.length },
@@ -103,7 +130,7 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
       ]} />
     <Modal title={operation ? `${labels[operation.action]} unidades del pedido` : ''} open={!!operation}
       onCancel={() => !saving && setOperation(null)} onOk={confirm} confirmLoading={saving}
-      okButtonProps={{ disabled: !selected.length || (['cancelar', 'devolver', 'reembolsar'].includes(operation?.action) && !reason.trim()) }}
+      okButtonProps={{ disabled: !selected.length || (operation?.action === 'editar' && courier === undefined && delivery === undefined) || (['cancelar', 'devolver', 'reembolsar'].includes(operation?.action) && !reason.trim()) }}
       okText="Confirmar" cancelText="Cerrar" width={850}>
       {operation && <>
         <p>Selecciona las unidades. Seleccionarlas todas aplica la acción a todas las unidades disponibles.</p>

@@ -122,7 +122,57 @@ for (const role of ['Cliente', 'Gestor de Venta', 'Encargado de Punto de Venta',
     const allowed = ['Administrador', 'Super_Administrador'].includes(role);
     await expect(page).toHaveURL(`http://127.0.0.1:4173/${allowed ? 'admin-ventas' : ''}`);
     await expect(page.locator('#root')).not.toBeEmpty();
-    if (allowed) await expect(page.getByRole('heading', { name: 'Pedidos agrupados' })).toBeVisible();
+    if (allowed) await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }
+
+test('administrative sales share one list, filters and selection across orders and legacy sales', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const orderId = '05ecd2d2-af9c-4f20-8ccc-fc53b1aa4450';
+  const totals = { USD: { importe_vigente: '20.00', reembolso_pendiente: '0.00' } };
+  const line = { id: 7, venta_id: 5700, nombre: 'Hub USB', estado: 'pendiente', importe: '10.00', moneda: 'USD', cliente: 'Malvis', telefono: '55555555', sede: 'Lawton', domicilio: 'Calvario' };
+  const rows = [
+    { id: orderId, estado: 'pendiente', totales: totals, lineas: [line, { ...line, id: 8, venta_id: 5701 }] },
+    { id: 'venta-5600', venta_legacy_id: 5600, estado: 'pendiente', totales: totals, lineas: [{ ...line, id: 'venta-5600', venta_id: 5600, nombre: 'Pistola', cliente: 'Ana' }] }
+  ];
+  let submitted;
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, PATCH, OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (url.pathname === '/api/pedidos/') {
+      expect(url.searchParams.get('incluir_sin_pedido')).toBe('1');
+      const results = url.searchParams.get('cliente') ? [] : rows;
+      return route.fulfill({ json: { results, count: results.length }, headers });
+    }
+    if (url.pathname === '/api/editar_ventas_masivo/') {
+      submitted = route.request().postDataJSON();
+      return route.fulfill({ json: { errores: [] }, headers });
+    }
+    return route.fallback();
+  });
+  await page.addInitScript(() => {
+    const user = { user_id: 1, username: 'prueba', rol: 'Super_Administrador', exp: Math.floor(Date.now() / 1000) + 3600 };
+    localStorage.setItem('userData', JSON.stringify(user));
+    localStorage.setItem('authToken', `e30.${btoa(JSON.stringify(user))}.test`);
+  });
+  await page.goto('/admin-ventas');
+  await expect(page.getByText('Venta #5600', { exact: true })).toBeVisible();
+  await expect(page.getByText(orderId.slice(0, 8), { exact: true })).toBeVisible();
+  await expect(page.getByText('Ventas anteriores sin pedido agrupado')).toHaveCount(0);
+  // Ant Design uses separate header/body tables when horizontal scrolling is enabled.
+  await expect(page.locator('.ant-table-wrapper')).toHaveCount(1);
+  await page.getByLabel('Cliente', { exact: true }).fill('No existe');
+  await page.getByRole('button', { name: 'Filtrar', exact: true }).click();
+  await expect(page.getByText('Venta #5600', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(orderId.slice(0, 8), { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Limpiar', exact: true }).click();
+  await expect(page.getByText('Venta #5600', { exact: true })).toBeVisible();
+  await page.getByRole('checkbox').first().check();
+  await expect(page.getByText('3 seleccionadas', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Aceptar seleccionadas' }).click();
+  await expect.poll(() => submitted).toEqual({ venta_ids: [5700, 5701, 5600], estado: 'procesado' });
+  expect(errors).toEqual([]);
+});

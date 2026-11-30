@@ -91,3 +91,64 @@ test.each(['Administrador', 'Super_Administrador'])('%s sends credentials when l
     params: { ambito: 'pendientes', pagina: 1, buscar: '' }
   });
 });
+
+const legacy = {
+  id: 'venta-5700', venta_legacy_id: 5700, estado: 'pendiente', totales: order.totales,
+  lineas: [{ id: 'venta-5700', venta_id: 5700, nombre: 'Hub USB', estado: 'pendiente', importe: '100', moneda: 'USD', cliente: 'Malvis' }]
+};
+
+test('unified listing requests shared filters and renders legacy sales alongside orders', async () => {
+  apiClient.get.mockResolvedValue({ data: { results: [order, legacy], count: 2 } });
+  render(<OrderPackages unified scope="pendientes" filters={{ gestor: 'Osvaldo', moneda: 'USD' }} />);
+  expect(await screen.findByText('Venta #5700')).toBeInTheDocument();
+  expect(screen.getByText(order.id.slice(0, 8))).toBeInTheDocument();
+  expect(screen.getAllByRole('table')).toHaveLength(1);
+  expect(apiClient.get).toHaveBeenCalledWith(expect.stringContaining('/pedidos/'), expect.objectContaining({
+    params: expect.objectContaining({ incluir_sin_pedido: '1', gestor: 'Osvaldo', moneda: 'USD' })
+  }));
+});
+
+test('legacy processing uses the original endpoint and preserves its notification callback', async () => {
+  apiClient.get.mockResolvedValue({ data: { results: [legacy], count: 1 } });
+  const notify = jest.fn();
+  render(<OrderPackages unified scope="pendientes" onLegacyProcessed={notify} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Procesar' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }));
+  await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining('/editar_venta/5700/'),
+    { estado: 'procesado' }, expect.any(Object)));
+  await waitFor(() => expect(notify).toHaveBeenCalledWith(5700));
+});
+
+test('legacy cancellation requires a reason and sends it to the original endpoint', async () => {
+  apiClient.get.mockResolvedValue({ data: { results: [legacy], count: 1 } });
+  render(<OrderPackages unified scope="pendientes" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText('Motivo'), { target: { value: 'Cliente cancela' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar' }));
+  await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining('/editar_venta/5700/'),
+    { estado: 'cancelado', motivo: 'Cliente cancela' }, expect.any(Object)));
+});
+
+test('selecting mixed rows includes only active sale IDs, never history or line IDs', async () => {
+  const activeOrder = { ...order, lineas: order.lineas.map(line => ({ ...line, venta_id: line.estado === 'pendiente' ? 6000 : null })) };
+  apiClient.get.mockResolvedValue({ data: { results: [activeOrder, legacy], count: 2 } });
+  const select = jest.fn();
+  render(<OrderPackages unified scope="pendientes" onSelectSales={select} />);
+  await screen.findByText('Venta #5700');
+  fireEvent.click(screen.getAllByRole('checkbox')[0]);
+  expect(select).toHaveBeenCalledWith([6000, 5700]);
+});
+
+test('combined pagination reaches page two and empty filters never show old rows', async () => {
+  apiClient.get.mockResolvedValue({ data: { results: [legacy], count: 21 } });
+  const { rerender } = render(<OrderPackages unified scope="pendientes" />);
+  await screen.findByText('Venta #5700');
+  fireEvent.click(screen.getByTitle('2'));
+  await waitFor(() => expect(apiClient.get).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ params: expect.objectContaining({ pagina: 2 }) })));
+  apiClient.get.mockResolvedValue({ data: { results: [], count: 0 } });
+  rerender(<OrderPackages unified scope="pendientes" filters={{ cliente: 'No existe' }} />);
+  await waitFor(() => expect(screen.queryByText('Venta #5700')).not.toBeInTheDocument());
+  expect(apiClient.get).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ params: expect.objectContaining({ pagina: 1, cliente: 'No existe' }) }));
+});

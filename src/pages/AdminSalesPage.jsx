@@ -1,25 +1,12 @@
 import OrderPackages from '../components/OrderPackages';
 import { useState, useEffect } from 'react';
-import { Table, Button, Space, message, Modal, Descriptions, Form, Input, Select, DatePicker, Card, Row, Col, Tag } from 'antd';
+import { Button, message, Modal, Descriptions, Form, Input, Select, DatePicker, Card, Row, Col } from 'antd';
 import axios from '../auth/apiClient';
 import moment from 'moment';
 import OrderSoldAlert from '../components/OrderSoldAlert';
 import { API_URL } from '../config/apiConfig';
 const { Option } = Select;
 const { RangePicker } = DatePicker;
-
-const deliveryLocationCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
-
-const compareSalesByDeliveryLocation = (a, b) => {
-  const locationA = (a.domicilio?.ubicacion || '').trim();
-  const locationB = (b.domicilio?.ubicacion || '').trim();
-  const zoneA = locationA.split('(')[0].trim();
-  const zoneB = locationB.split('(')[0].trim();
-
-  return deliveryLocationCollator.compare(zoneA, zoneB)
-    || deliveryLocationCollator.compare(locationA, locationB)
-    || ((Date.parse(b.horario_deseado_entrega) || 0) - (Date.parse(a.horario_deseado_entrega) || 0));
-};
 
 const AdminSalesPage = () => {
   const [sales, setSales] = useState([]);
@@ -35,7 +22,7 @@ const AdminSalesPage = () => {
   const [editingSaleId, setEditingSaleId] = useState(null);
   const [editLoading, setEditLoading] = useState(false);
   const [domicilios, setDomicilios] = useState([]);
-  const [filteredSales, setFilteredSales] = useState([]);
+  const [filters, setFilters] = useState({});
   const [months, setMonths] = useState([]);
   const [selectedSaleIds, setSelectedSaleIds] = useState([]);
   const [bulkLoading, setBulkLoading] = useState(false);
@@ -134,7 +121,7 @@ const AdminSalesPage = () => {
       });
       
       form.setFieldsValue({
-        domicilio_id: response.data.domicilio.id,
+        domicilio_id: response.data.domicilio?.id,
         mensajero_id: response.data.mensajero?.id,
         // Parseamos conservando la zona para no perder la hora real que vino del backend
         horario_deseado_entrega: moment.parseZone(response.data.horario_deseado_entrega),
@@ -178,6 +165,7 @@ const AdminSalesPage = () => {
       }
       message.success('Venta actualizada correctamente');
       setEditModalVisible(false);
+      setSelectedSaleIds([]);
       fetchSales();
       setEditLoading(false);
     } catch (error) {
@@ -188,6 +176,13 @@ const AdminSalesPage = () => {
 
   const handleDetails = (saleId) => {
     fetchSaleDetails(saleId);
+  };
+
+  const notifyLegacyProcessed = async (saleId) => {
+    const sale = sales.find(item => item.id === saleId);
+    if (sale && !sale.pedido_id) {
+      await OrderSoldAlert.sendOrderNotification({ ...sale, saleId, estado: 'procesado' });
+    }
   };
 
   const handleBulkUpdate = async (estado) => {
@@ -216,7 +211,7 @@ const AdminSalesPage = () => {
       }
 
       setSelectedSaleIds([]);
-      setFilteredSales([]);
+
       fetchSales();
     } catch (error) {
       message.error(error.response?.data?.message || 'Error al actualizar ventas seleccionadas');
@@ -236,219 +231,16 @@ const AdminSalesPage = () => {
   };
 
   const handleFilter = (values) => {
-    let filteredData = [...sales];
-    
-    if (values.cliente) {
-      filteredData = filteredData.filter(sale => 
-        (sale.cliente?.username?.toLowerCase().includes(values.cliente.toLowerCase())) ||
-        (sale.nombre_cliente?.toLowerCase().includes(values.cliente.toLowerCase()))
-      );
-    }
-    
-    if (values.telefono_cliente) {
-      filteredData = filteredData.filter(sale => 
-        (sale.cliente?.telefono?.includes(values.telefono_cliente)) ||
-        (sale.telefono_cliente?.includes(values.telefono_cliente))
-      );
-    }
-    
-    if (values.gestor) {
-      filteredData = filteredData.filter(sale => 
-        sale.gestor?.nombre?.toLowerCase().includes(values.gestor.toLowerCase()) ||
-        sale.gestor?.username?.toLowerCase().includes(values.gestor.toLowerCase())
-      );
-    }
-    
-    if (values.telefono_gestor) {
-      filteredData = filteredData.filter(sale => 
-        sale.gestor?.telefono?.includes(values.telefono_gestor)
-      );
-    }
-    
-    if (values.domicilio) {
-      filteredData = filteredData.filter(sale => 
-        sale.domicilio?.ubicacion?.toLowerCase().includes(values.domicilio.toLowerCase())
-      );
-    }
-    
-    if (values.moneda) {
-      filteredData = filteredData.filter(sale => 
-        sale.moneda.nombre.toLowerCase().includes(values.moneda.toLowerCase())
-      );
-    }
-    
-    if (values.mes) {
-      filteredData = filteredData.filter(sale => {
-        // Parsear la fecha teniendo en cuenta la zona horaria
-        const saleDate = moment.parseZone(sale.horario_deseado_entrega);
-        return saleDate.month() + 1 === values.mes;
-      });
-    }
-    
-    if (values.fecha && values.fecha.length === 2) {
-      // Convertimos las fechas seleccionadas a strings YYYY-MM-DD
-      const startDate = values.fecha[0].format('YYYY-MM-DD');
-      const endDate = values.fecha[1].format('YYYY-MM-DD');
-      
-      filteredData = filteredData.filter(sale => {
-        // Extraemos solo la parte de la fecha (YYYY-MM-DD) del horario deseado
-        const saleDate = sale.horario_deseado_entrega.split('T')[0];
-        
-        // Comparamos directamente como strings
-        return saleDate >= startDate && saleDate <= endDate;
-      });
-    }
-    
-    const sortedFilteredData = filteredData.sort((a, b) => {
-      return new Date(b.horario_deseado_entrega) - new Date(a.horario_deseado_entrega);
-    });
-
-    setFilteredSales(sortedFilteredData);
+    const { fecha, ...fields } = values;
+    setFilters({ ...fields, desde: fecha?.[0]?.format('YYYY-MM-DD'), hasta: fecha?.[1]?.format('YYYY-MM-DD') });
+    setSelectedSaleIds([]);
   };
 
   const resetFilters = () => {
     filterForm.resetFields();
-    setFilteredSales([]);
+    setFilters({});
+    setSelectedSaleIds([]);
   };
-
-  const columns = [
-    {
-      title: 'Producto/Variación',
-      key: 'product',
-      render: (_, record) => (
-        <div>
-          {record.producto ? (
-            <>
-              <div><strong>Nombre:</strong> {record.producto.nombre}</div>
-              <div><strong>Precio:</strong> {record.producto.precio_post_descuento}</div>
-              <div><strong>Precio Gestor:</strong> {record.precio_gestor || 0}</div>
-              <div><strong>Ubicación:</strong> {record.producto.ubicacion || 'N/A'}</div>
-            </>
-          ) : (
-            <>
-              <div><strong>Nombre:</strong> {record.variacion.item_info.nombre}</div>
-              <div><strong>Color:</strong> {record.variacion.color}</div>
-              <div><strong>Modelo:</strong> {record.variacion.modelo}</div>
-              <div><strong>Precio:</strong> {record.variacion.precio_post_descuento}</div>
-              <div><strong>Precio Gestor:</strong> {record.precio_gestor || 0}</div> 
-              <div><strong>Ubicación:</strong> {record.variacion.ubicacion || record.variacion.item_info?.ubicacion || 'N/A'}</div>
-            </>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Domicilio',
-      key: 'domicilio',
-      sorter: compareSalesByDeliveryLocation,
-      showSorterTooltip: { title: 'Ordenar por zona y barrio' },
-      render: (_, record) => (
-        <div>
-          <div><strong>Ubicación:</strong> {record.domicilio.ubicacion}</div>
-          <div><strong>Orden:</strong> {record.domicilio.orden ?? 0}</div>
-          <div><strong>Precio:</strong> {record.domicilio.precio}</div>
-        </div>
-      ),
-    },
-    {
-      title: 'Horario Entrega',
-      dataIndex: 'horario_deseado_entrega',
-      key: 'horario_deseado_entrega',
-      render: (text) => new Date(text).toLocaleString(),
-      width: 180,
-    },
-    {
-      title: 'Cliente',
-      key: 'cliente',
-      render: (_, record) => (
-        <div>
-          {record.cliente ? (
-            <>
-              <div><strong>Usuario:</strong> {record.cliente.username}</div>
-              <div><strong>Teléfono:</strong> {record.cliente.telefono}</div>
-              <div><strong>Correo:</strong> {record.cliente.correo}</div>
-            </>
-          ) : record.gestor ? (
-            <>
-              <div><strong>Cliente:</strong> {record.nombre_cliente}</div>
-              <div><strong>Teléfono:</strong> {record.telefono_cliente}</div>
-              <div><strong>Gestor:</strong> {record.gestor.nombre} ({record.gestor.username})</div>
-              <div><strong>Teléfono Gestor:</strong> {record.gestor.telefono}</div>
-              <div><strong>Garantía:</strong> {record.detalle_garantia_gestor ? record.detalle_garantia_gestor.nombre : "sin garantía de gestor"}</div>
-            </>
-          ) : (
-            <>
-              <div><strong>Cliente:</strong> {record.nombre_cliente}</div>
-              <div><strong>Teléfono:</strong> {record.telefono_cliente}</div>
-            </>
-          )}
-          
-          {/* Mostrar información del cliente referido si existe */}
-          {record.detalle_cliente_referido && (
-            <div style={{ marginTop: '8px', padding: '8px', backgroundColor: '#f0f9ff', borderRadius: '6px', border: '1px solid #e0f2fe' }}>
-              <Tag color="blue" style={{ marginBottom: '4px' }}>Cliente Referido</Tag>
-              <div><strong>Usuario:</strong> {record.detalle_cliente_referido.username}</div>
-              <div><strong>Teléfono:</strong> {record.detalle_cliente_referido.telefono}</div>
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Estado',
-      dataIndex: 'estado',
-      key: 'estado',
-      width: 120,
-      render: (estado) => estado || 'Pendiente',
-    },
-    {
-      title: 'Total',
-      key: 'total',
-      render: (_, record) => (
-        <div>
-          <strong>{record.costo_post_descuento} {record.moneda.nombre}</strong>
-          {Number(record.vuelto || 0) > 0 && (
-            <div><strong>Vuelto:</strong> {record.vuelto}</div>
-          )}
-        </div>
-      ),
-      width: 120,
-    },
-    {
-      title: 'Mensajero',
-      key: 'mensajero',
-      render: (_, record) => (
-        <div>
-          <div><strong>Nombre:</strong> {record.mensajero?.nombre || 'Sin asignar'}</div>
-          <div><strong>Ubicación:</strong> {record.mensajero?.ubicacion || 'N/A'}</div>
-        </div>
-      ),
-      width: 180,
-    },
-    {
-      title: 'Acciones',
-      key: 'actions',
-      fixed: 'right',
-      width: 180,
-      render: (_, record) => (
-        <Space size="middle">
-          <Button 
-            type="primary" 
-            onClick={() => handleEdit(record.id)}
-            className="bg-black hover:bg-gray-800 text-white border-none shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1"
-          >
-            Modificar
-          </Button>
-          <Button 
-            onClick={() => handleDetails(record.id)}
-            className="bg-blue-600 hover:bg-blue-700 text-white border-none shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1"
-          >
-            Detalles
-          </Button>
-        </Space>
-      ),
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 p-6">
@@ -459,12 +251,12 @@ const AdminSalesPage = () => {
           <p className="text-gray-600">Gestiona todas las ventas del sistema</p>
         </div>
 
-        <OrderPackages scope="pendientes" revision={sales} onChanged={fetchSales}
-          onEdit={handleEdit} onDetails={handleDetails} couriers={couriers} deliveries={domicilios} />
-        <h2>Ventas anteriores sin pedido agrupado</h2>
         {/* Filtros */}
         <Card className="mb-6 rounded-2xl shadow-lg">
           <Form form={filterForm} onFinish={handleFilter} layout="vertical">
+            <Form.Item name="buscar" label="Buscar venta">
+              <Input placeholder="Cliente, teléfono o producto" allowClear />
+            </Form.Item>
             <Row gutter={16}>
               <Col xs={24} sm={12} md={6} lg={4}>
                 <Form.Item name="cliente" label="Cliente">
@@ -562,24 +354,10 @@ const AdminSalesPage = () => {
               Cancelar seleccionadas
             </Button>
           </div>
-          <Table 
-            columns={columns} 
-            dataSource={(filteredSales.length > 0 ? filteredSales : sales).filter(sale => !sale.pedido_id)}
-            rowKey="id" 
-            rowSelection={{
-              selectedRowKeys: selectedSaleIds,
-              onChange: setSelectedSaleIds
-            }}
-            loading={loading}
-            scroll={{ x: 1500 }}
-            bordered
-            className="rounded-2xl"
-            rowClassName="hover:bg-orange-50 transition-colors duration-200"
-            pagination={{
-              className: 'px-6 py-4 bg-white rounded-b-2xl',
-              showSizeChanger: true
-            }}
-          />
+          <OrderPackages scope="pendientes" unified filters={filters} revision={sales} onChanged={fetchSales}
+            onEdit={handleEdit} onDetails={handleDetails} couriers={couriers} deliveries={domicilios}
+            selectedSaleIds={selectedSaleIds} onSelectSales={setSelectedSaleIds} externalLoading={loading}
+            onLegacyProcessed={notifyLegacyProcessed} />
         </div>
 
         {/* Modal de Detalles */}
