@@ -8,6 +8,25 @@ export const eligibleOrderLines = (order, action) => order.lineas.filter(line =>
   line.estado === orderActionState[action] && (action !== 'reembolsar' || !line.reembolso_confirmado));
 const labels = { procesar: 'Procesar', cancelar: 'Cancelar', devolver: 'Devolver', editar: 'Asignar entrega', reembolsar: 'Confirmar reembolso' };
 const money = (totals, key) => Object.entries(totals).map(([currency, amounts]) => `${amounts[key]} ${currency}`).join(' / ');
+const warranty = value => {
+  const duration = String(value ?? '').trim();
+  return duration ? (/^\d+$/.test(duration) ? `${duration} días` : duration) : 'Sin garantía';
+};
+function DeliverySummary({ order }) {
+  const change = {};
+  order.lineas.filter(line => line.estado === 'pendiente').forEach(line => {
+    const amount = Number(line.detalles?.vuelto || 0);
+    if (Number.isFinite(amount) && amount > 0) change[line.moneda] = (change[line.moneda] || 0) + amount;
+  });
+  const warranties = [...new Set(order.lineas.map(line => `${line.nombre}: ${warranty(line.detalles?.garantia)}`))];
+  const refunds = Object.entries(order.totales).filter(([, amounts]) => Number(amounts.reembolso_pendiente) > 0)
+    .map(([currency, amounts]) => `${Number(amounts.reembolso_pendiente).toFixed(2)} ${currency}`);
+  return <Space direction="vertical" size={4}>
+    <div><strong>Vuelto para mensajero:</strong> {Object.entries(change).map(([currency, amount]) => `${amount.toFixed(2)} ${currency}`).join(' / ') || 'Sin vuelto pendiente'}</div>
+    <div><strong>Garantía:</strong> {warranties.map(value => <div key={value}>{value}</div>)}</div>
+    {refunds.length > 0 && <div><strong>Reembolso pendiente:</strong> {refunds.join(' / ')}</div>}
+  </Space>;
+}
 const requestAuth = () => {
   const token = localStorage.getItem('authToken');
   return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
@@ -123,7 +142,9 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
         { title: 'Estado', dataIndex: 'estado' },
         { title: 'Unidades', render: (_, order) => order.lineas.length },
         { title: 'Importe vigente', render: (_, order) => money(order.totales, 'importe_vigente') },
-        { title: 'Reembolso pendiente', render: (_, order) => money(order.totales, 'reembolso_pendiente') },
+        unified
+          ? { title: 'Vuelto / Garantía / Reembolso', render: (_, order) => <DeliverySummary order={order} /> }
+          : { title: 'Reembolso pendiente', render: (_, order) => money(order.totales, 'reembolso_pendiente') },
         { title: 'Acciones', render: (_, order) => <Space wrap>{Object.keys(labels).filter(action =>
           (action !== 'editar' || couriers.length || deliveries.length) && eligibleOrderLines(order, action).length
         ).map(action => <Button key={action} onClick={() => open(order, action)}>{labels[action]}</Button>)}</Space> }

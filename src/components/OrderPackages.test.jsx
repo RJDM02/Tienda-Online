@@ -97,6 +97,31 @@ const legacy = {
   lineas: [{ id: 'venta-5700', venta_id: 5700, nombre: 'Hub USB', estado: 'pendiente', importe: '100', moneda: 'USD', cliente: 'Malvis' }]
 };
 
+test.each(['Administrador', 'Super_Administrador'])('%s sees change and product warranties without expanding the order', async rol => {
+  localStorage.setItem('userData', JSON.stringify({ rol }));
+  const deliveryOrder = { ...order, lineas: [
+    { id: 1, nombre: 'Consola', estado: 'pendiente', moneda: 'USD', detalles: { vuelto: '25', garantia: '30' } },
+    { id: 2, nombre: 'Mando', estado: 'pendiente', moneda: 'USD', detalles: { vuelto: '0', garantia: '7 días' } },
+    { id: 3, nombre: 'Cable', estado: 'pendiente', moneda: 'CUP', detalles: { vuelto: '500' } },
+    { id: 4, nombre: 'Cancelado', estado: 'cancelado', moneda: 'USD', detalles: { vuelto: '900' } }
+  ] };
+  apiClient.get.mockResolvedValue({ data: { results: [deliveryOrder], count: 1 } });
+  render(<OrderPackages unified scope="pendientes" />);
+  expect(await screen.findByText('25.00 USD / 500.00 CUP')).toBeInTheDocument();
+  expect(screen.getByText('Consola: 30 días')).toBeInTheDocument();
+  expect(screen.getByText('Mando: 7 días')).toBeInTheDocument();
+  expect(screen.getByText('Cable: Sin garantía')).toBeInTheDocument();
+  expect(screen.getByText('100.00 USD')).toBeInTheDocument();
+  expect(screen.getAllByRole('table')).toHaveLength(1);
+});
+
+test('a legacy sale without change or warranty displays explicit empty values', async () => {
+  apiClient.get.mockResolvedValue({ data: { results: [legacy], count: 1 } });
+  render(<OrderPackages unified scope="pendientes" />);
+  expect(await screen.findByText('Sin vuelto pendiente')).toBeInTheDocument();
+  expect(screen.getByText('Hub USB: Sin garantía')).toBeInTheDocument();
+});
+
 test('unified listing requests shared filters and renders legacy sales alongside orders', async () => {
   apiClient.get.mockResolvedValue({ data: { results: [order, legacy], count: 2 } });
   render(<OrderPackages unified scope="pendientes" filters={{ gestor: 'Osvaldo', moneda: 'USD' }} />);

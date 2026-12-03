@@ -465,6 +465,10 @@ const AdminSalesPage = () => {
                 </div>
               </Descriptions.Item>
 
+              <Descriptions.Item label="Vuelto para mensajero">
+                {Number(saleDetails.vuelto || 0).toFixed(2)} {saleDetails.moneda?.nombre}
+              </Descriptions.Item>
+
               <Descriptions.Item label="Total">
                 <strong>{saleDetails.costo_post_descuento} {saleDetails.moneda.nombre}</strong>
               </Descriptions.Item>
