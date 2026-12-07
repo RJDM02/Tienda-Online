@@ -371,6 +371,7 @@ function Navbar({ onShowLogin }) {
     { icon: <AssignmentTurnedInIcon />, title: "Administrar garantías", path: "/admin-garantias" },
     { icon: <LocalOfferIcon />, title: "Administrar cupones", path: "/admin-cupones" },
     { icon: <StorefrontIcon />, title: "Administrar puntos de venta", path: "/admin-punto-venta" },
+    { icon: <StorefrontIcon />, title: "Inventario, conteos y caja por punto", path: "/mi-punto-venta" },
     // Removido de aquí: { icon: <PointOfSaleIcon />, title: "Administrar Ventas", path: "/admin-ventas" },
     { icon: <Assessment />, title: "Contabilidad Gestor", path: "/admin-contabilidad-gestor" },
     { icon: <Assessment />, title: "Contabilidad Cliente", path: "/admin-contabilidad-cliente" },
@@ -421,6 +422,7 @@ const adminRemesaItems = [
   ];
 
   const posManagerItems = [
+    { icon: <StorefrontIcon />, title: "Mi punto de venta", path: "/mi-punto-venta" },
     { icon: <HistoryIcon />, title: "Mis ventas", path: "/admin-ventas-gestor" }
   ];
 

@@ -17,7 +17,7 @@ const NotificationsPage = () => {
 
   // Determinar el rol del usuario
   const isCourier = userData && (userData.rol === 'Mensajero');
-  const isManager = userData && (userData.rol === 'Gestor de Venta');
+  const isManager = userData && ['Gestor de Venta', 'Encargado de Punto de Venta'].includes(userData.rol);
   const isAdmin = userData && (userData.rol === 'Administrador');
   const isRemesasAdmin = userData && (userData.rol === 'Administrador_Remesas');
   const isSuperAdmin = userData && (userData.rol === 'Super_Administrador');
@@ -35,6 +35,7 @@ const NotificationsPage = () => {
   const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const endpoint = getEndpoint();
       if (!endpoint) {
         throw new Error('No se pudo determinar el endpoint para este usuario');
@@ -46,9 +47,10 @@ const NotificationsPage = () => {
         },
       });
     
-      setNotifications(response.data);
+      const items = Array.isArray(response.data) ? response.data : [];
+      setNotifications(items);
       // Verificar y enviar notificaciones de stock bajo
-      response.data.forEach(notification => {
+      items.forEach(notification => {
         if (notification.tipo === 'producto') {
           StockNotifier.sendLowStockNotification(notification);
         }
@@ -104,6 +106,7 @@ const NotificationsPage = () => {
       width: 120,
       render: (tipo) => {
         const tipoMap = {
+          'conteo': 'Conteo de inventario',
           'mensajeria': 'Mensajería',
           'producto': 'Producto',
           // Agrega más tipos si es necesario

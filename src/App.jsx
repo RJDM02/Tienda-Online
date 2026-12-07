@@ -57,6 +57,7 @@ const RemesaManagePage = lazy(() => import('./pages/RemesaManagePage'));
 const RemesaAccountingPage = lazy(() => import('./pages/RemesaAccountingPage'));
 const RemesaClientCreatePage = lazy(() => import('./pages/RemesaClientCreatePage'));
 const AdminPointOfSalePage = lazy(() => import('./pages/AdminPointOfSalePage'));
+const PointOfSaleWorkspace = lazy(() => import('./pages/PointOfSaleWorkspace'));
 
 function App() {
   const [showLogin, setShowLogin] = useState(false);
@@ -69,6 +70,11 @@ function App() {
           
           <Suspense fallback={<div role="status" aria-live="polite" className="p-6 text-center">Cargando página...</div>}>
           <Routes>
+            <Route path="/mi-punto-venta" element={
+              <PrivateRoute allowedRoles={['Super_Administrador', 'Administrador', 'Encargado de Punto de Venta']}>
+                <PointOfSaleWorkspace />
+              </PrivateRoute>
+            } />
             <Route path="/" element={<HomePage onShowLogin={() => setShowLogin(true)} />} />
             <Route path="/shop" element={<ShopPage />} />
             <Route path="/registro" element={<RegisterPage onShowLogin={() => setShowLogin(true)} />} />
