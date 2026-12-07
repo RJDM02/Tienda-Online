@@ -33,6 +33,8 @@ async function mockWorkspace(page) {
       let data = [];
       if (url.pathname.endsWith('/listar_punto_venta/')) data = [{ id: 1, nombre: 'Lawton', activo: true }];
       if (url.pathname.endsWith('/inventario/')) data = inventory;
+      if (url.pathname.endsWith('/catalogo-recepcion/')) data = { results: [{ producto: 1, nombre: inventory[0].nombre }, { variacion: 2, nombre: inventory[3].nombre }], condiciones: [{ id: 1, nombre: 'Nuevo' }], subcategorias: [{ id: 1, nombre: 'Tecnología / Consolas' }], garantias: [{ id: 1, tiempo: '30 días' }] };
+      if (url.pathname.endsWith('/recepciones/')) data = paginated(state.empty ? [] : [{ id: '7f539ca0-0b61-4dd9-bfda-fd84172694b1', fecha: '2026-12-07T11:30:00Z', autor: 'Encargado de prueba', nombre: inventory[0].nombre, cantidad_anterior: 4, cantidad_recibida: 10, cantidad_final: 14, motivo: 'Entrega del proveedor. Factura 123.', producto_nuevo: false }]);
       if (url.pathname.endsWith('/ventas/')) data = state.empty ? { ...paginated([]), totales: [] } : sales;
       if (url.pathname.endsWith('/conteos/')) data = paginated(state.empty ? [] : [{ id: 'conteo-demo-001', fecha: '2026-12-07T10:30:00Z', autor: 'Encargado de prueba', lineas: [
         { inventario: 1, nombre: inventory[0].nombre, cantidad_anterior: 5, cantidad_contada: 4, diferencia: -1, motivo: 'Faltante detectado al revisar el almacén del punto.' },
@@ -52,7 +54,7 @@ async function mockWorkspace(page) {
 }
 
 for (const [size, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]]) {
-  test(`POS ${size}: four sections, dialogs and empty states without overflow`, async ({ page }, testInfo) => {
+  test(`POS ${size}: sections, receipts, dialogs and empty states without overflow`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -67,6 +69,33 @@ for (const [size, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 84
     };
     const tabs = page.getByRole('navigation', { name: 'Secciones del punto de venta' });
     await screenshot('inventory');
+    await tabs.getByRole('button', { name: 'Recepciones', exact: true }).click();
+    await expect(page.getByText('Entrega del proveedor. Factura 123.')).toBeVisible();
+    await screenshot('receipts');
+    await page.getByRole('button', { name: 'Recibir mercancía', exact: true }).click();
+    await page.getByRole('button', { name: `${inventory[0].nombre} Producto`, exact: true }).click();
+    await page.getByLabel('Unidades recibidas').fill('10');
+    await page.getByLabel('Motivo / referencia de recepción').fill('Factura 123');
+    await screenshot('receipt-dialog');
+    await page.getByRole('button', { name: 'Revisar recepción' }).click();
+    await expect(page.getByRole('dialog')).toContainText('+10 unidades');
+    await screenshot('receipt-confirm');
+    await page.getByRole('button', { name: 'Confirmar recepción', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Recibir mercancía', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Tipo de recepción', exact: true }).selectOption('nuevo');
+    await page.getByLabel('Nombre del producto', { exact: true }).fill('Mando inalámbrico');
+    await page.getByRole('combobox', { name: 'Condición', exact: true }).selectOption('1');
+    await page.getByRole('combobox', { name: 'Categoría / subcategoría', exact: true }).selectOption('1');
+    await page.getByLabel('Precio de venta (USD)', { exact: true }).fill('25.50');
+    await page.getByLabel('Unidades recibidas').fill('4');
+    await page.getByLabel('Motivo / referencia de recepción').fill('Alta y recepción del proveedor');
+    await screenshot('receipt-new-product');
+    await page.getByRole('button', { name: 'Revisar recepción' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Se creará el producto');
+    await page.getByRole('button', { name: 'Volver', exact: true }).click();
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await tabs.getByRole('button', { name: 'Inventario y conteo', exact: true }).click();
     await page.getByLabel(`Conteo de ${inventory[0].nombre}`).fill('3');
     await page.getByLabel(`Motivo de ${inventory[0].nombre}`).fill('Faltante verificado en conteo local.');
     await page.getByRole('button', { name: 'Revisar conteo' }).click();

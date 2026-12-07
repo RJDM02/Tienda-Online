@@ -84,7 +84,7 @@ function Difference({ value }) {
   return <span className={`pos-badge ${value === 0 ? 'pos-badge-success' : value < 0 ? 'pos-badge-danger' : 'pos-badge-warning'}`}>{value > 0 ? '+' : ''}{value === 0 ? 'Coincide' : value}</span>;
 }
 
-function Inventory({ point, revision, refresh }) {
+function Inventory({ point, revision, refresh, setTab }) {
   const state = useLoad(endpoint(point, 'inventario'), revision);
   const [entries, setEntries] = useState({});
   const [search, setSearch] = useState('');
@@ -122,7 +122,7 @@ function Inventory({ point, revision, refresh }) {
         <label className="pos-search">Buscar producto<span><Search size={18} /><input type="search" placeholder="Nombre del producto o variante…" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></span></label>
         <label>Mostrar<select value={filter} onChange={e => { setFilter(e.target.value); setPage(1); }}><option value="todos">Todos</option><option value="stock">Disponibles</option><option value="agotados">Sin existencias</option><option value="contados">Contados</option></select></label>
       </div>
-      {!rows.length ? <EmptyState title="Sin inventario asignado">Los productos aparecerán aquí cuando se asignen a este punto de venta.</EmptyState> : <>
+      {!rows.length ? <EmptyState title="Sin inventario asignado" action={<button type="button" className="pos-primary" disabled={!point.activo} onClick={() => setTab('recepciones')}>Recibir mercancía</button>}>Registra una recepción para añadir mercancía a este punto de venta.</EmptyState> : <>
         <div className="pos-hint"><Info size={16} /><span>Deja en blanco los productos que no has contado. Cada resultado necesita un motivo.</span></div>
         {!visible.length ? <EmptyState icon={Search} title="No hay coincidencias">Prueba con otro nombre o cambia el filtro de existencias.</EmptyState> : <div className="pos-table-wrap"><table className="pos-inventory-table pos-responsive-table"><thead><tr><th>Producto / variante</th><th>En sistema</th><th>Conteo físico</th><th>Diferencia</th><th>Motivo del conteo</th></tr></thead>
           <tbody>{visible.map(row => {
@@ -156,6 +156,77 @@ function Inventory({ point, revision, refresh }) {
         }, () => { setReview(null); setEntries({}); refresh('Conteo registrado.'); })}>{mutation.busy ? 'Guardando…' : 'Confirmar rectificaciones'}</button>
       </DialogActions>
     </Dialog>
+  </section>;
+}
+
+function ReceiptDialog({ point, onClose, refresh }) {
+  const [mode, setMode] = useState('existente');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [quantity, setQuantity] = useState('');
+  const [reason, setReason] = useState('');
+  const [product, setProduct] = useState({ nombre: '', descripcion: '', condicion: '', sub_categoria: '', precio: '', comision: '0', upc: '', garantia: '' });
+  const [review, setReview] = useState(false);
+  const mutation = useSubmit();
+  const catalog = useLoad(`${endpoint(point, 'catalogo-recepcion')}?q=${encodeURIComponent(query)}`);
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const update = (field, value) => setProduct(previous => ({ ...previous, [field]: value }));
+  const valid = Number.isInteger(Number(quantity)) && Number(quantity) > 0 && Number(quantity) <= 2147483647 && reason.trim() &&
+    (mode === 'existente' ? selected : product.nombre.trim() && product.condicion && product.sub_categoria && Number(product.precio) > 0 && Number(product.comision) >= 0 && Number(product.comision) <= Number(product.precio));
+  function submit(event) {
+    event.preventDefault();
+    if (!valid || mutation.busy) return;
+    if (!review) { setReview(true); return; }
+    const identity = mode === 'existente'
+      ? (selected.producto ? { producto: selected.producto } : { variacion: selected.variacion })
+      : { nuevo_producto: { ...product, nombre: product.nombre.trim(), condicion: Number(product.condicion), sub_categoria: [Number(product.sub_categoria)], garantia: product.garantia ? Number(product.garantia) : null, upc: product.upc.trim() || null } };
+    mutation.submit(endpoint(point, 'recepciones'), { ...identity, cantidad: Number(quantity), motivo: reason.trim() }, () => { onClose(); refresh('Recepción registrada. Las unidades se sumaron al inventario.'); });
+  }
+  return <Dialog className="pos-dialog-shell" open onClose={() => { if (!mutation.busy) onClose(); }} fullWidth maxWidth="sm">
+    <form className="pos-dialog pos-receipt-form" onSubmit={submit}>
+      <DialogTitle>{review ? 'Confirmar recepción' : 'Recibir mercancía'}</DialogTitle>
+      <DialogContent>
+        <p className="pos-dialog-location"><Store size={16} />{point.nombre}</p>
+        {review ? <div className="pos-receipt-review"><h3>{mode === 'existente' ? selected.nombre : product.nombre}</h3><strong>+{quantity} unidades</strong><p>Se sumarán al stock disponible de {point.nombre} al confirmar.</p>{mode === 'nuevo' && <p>Se creará el producto con precio de venta {money(product.precio)} USD y comisión {money(product.comision)} USD.</p>}<p><b>Motivo / referencia:</b> {reason}</p></div> : <>
+          <label>Tipo de recepción<select value={mode} onChange={e => setMode(e.target.value)}><option value="existente">Producto existente</option><option value="nuevo">Crear producto nuevo</option></select></label>
+          <Notice state={catalog} />
+          {mode === 'existente' ? <>
+            <label>Buscar en el catálogo<input type="search" placeholder="Nombre, UPC, modelo o color" value={search} onChange={e => setSearch(e.target.value)} /></label>
+            {selected && <div className="pos-receipt-selected"><span><small>Producto seleccionado</small><strong>{selected.nombre}</strong></span><button type="button" onClick={() => setSelected(null)}>Quitar</button></div>}
+            {catalog.data && <div className="pos-catalog-results" aria-label="Resultados del catálogo">{catalog.data.results.map(row => <button type="button" key={`${row.producto ? 'p' : 'v'}${row.producto || row.variacion}`} aria-pressed={selected?.producto === row.producto && selected?.variacion === row.variacion} onClick={() => setSelected(row)}><span><strong>{row.nombre}</strong><small>{row.variacion ? 'Variante' : 'Producto'}{row.upc ? ` · UPC ${row.upc}` : ''}</small></span><Plus size={16} /></button>)}{!catalog.data.results.length && <p>No hay coincidencias. Comprueba el nombre antes de crear un producto nuevo.</p>}</div>}
+            {catalog.data?.hay_mas && <p className="pos-muted">Hay más resultados. Escribe un nombre más específico.</p>}
+          </> : <>
+            <p className="pos-hint">Comprueba primero que el producto no exista. Se creará en el catálogo y las unidades se asignarán a este punto.</p>
+            <label>Nombre del producto<input required maxLength="100" value={product.nombre} onChange={e => update('nombre', e.target.value)} /></label>
+            <label>Descripción<textarea maxLength="5000" value={product.descripcion} onChange={e => update('descripcion', e.target.value)} /></label>
+            <div className="pos-form-grid"><label>Condición<select required value={product.condicion} onChange={e => update('condicion', e.target.value)}><option value="">Seleccionar</option>{catalog.data?.condiciones.map(row => <option key={row.id} value={row.id}>{row.nombre}</option>)}</select></label>
+              <label>Categoría / subcategoría<select required value={product.sub_categoria} onChange={e => update('sub_categoria', e.target.value)}><option value="">Seleccionar</option>{catalog.data?.subcategorias.map(row => <option key={row.id} value={row.id}>{row.nombre}</option>)}</select></label></div>
+            <div className="pos-form-grid"><label>Precio de venta (USD)<input required type="number" min="0.01" max="99999999.99" step="0.01" value={product.precio} onChange={e => update('precio', e.target.value)} /></label><label>Comisión (USD)<input required type="number" min="0" max={product.precio || '0'} step="0.01" value={product.comision} onChange={e => update('comision', e.target.value)} /></label></div>
+            <div className="pos-form-grid"><label>UPC (opcional)<input maxLength="50" value={product.upc} onChange={e => update('upc', e.target.value)} /></label><label>Garantía<select value={product.garantia} onChange={e => update('garantia', e.target.value)}><option value="">Sin garantía</option>{catalog.data?.garantias.map(row => <option key={row.id} value={row.id}>{row.tiempo}</option>)}</select></label></div>
+          </>}
+          <label>Unidades recibidas<input required type="number" min="1" max="2147483647" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+          <label>Motivo / referencia de recepción<textarea required maxLength="2000" placeholder="Ej.: entrega del proveedor, factura o referencia" value={reason} onChange={e => setReason(e.target.value)} /></label>
+        </>}
+        {mutation.error && <p role="alert" className="pos-error">{mutation.error}</p>}
+      </DialogContent>
+      <DialogActions><button type="button" disabled={mutation.busy} onClick={() => review ? setReview(false) : onClose()}>{review ? 'Volver' : 'Cancelar'}</button><button className="pos-primary" disabled={!valid || mutation.busy}>{mutation.busy ? 'Guardando…' : review ? 'Confirmar recepción' : 'Revisar recepción'}</button></DialogActions>
+    </form>
+  </Dialog>;
+}
+
+function Receipts({ point, revision, refresh }) {
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  const state = useLoad(`${endpoint(point, 'recepciones')}?page=${page}`, revision);
+  return <section>
+    <SectionHeading title="Recepción de mercancía" action={<button className="pos-primary" disabled={!point.activo} onClick={() => setOpen(true)}><Plus size={17} />Recibir mercancía</button>}>Suma las unidades que llegan a tu punto. Cada recepción conserva su responsable y referencia.</SectionHeading>
+    <Notice state={state} />
+    {state.data && <>{!state.data.results.length ? <EmptyState title="Todavía no hay recepciones">Registra mercancía de un producto existente o crea uno nuevo cuando no esté en el catálogo.</EmptyState> : <div className="pos-table-wrap"><table className="pos-responsive-table"><thead><tr><th>Fecha / responsable</th><th>Producto</th><th>Antes</th><th>Recibido</th><th>Después</th><th>Motivo / referencia</th></tr></thead><tbody>{state.data.results.map(row => <tr key={row.id}><td className="pos-product-cell"><strong>{dateTime(row.fecha)}</strong><small>{row.autor}</small></td><td className="pos-product-cell"><strong>{row.nombre}</strong>{row.producto_nuevo && <small>Producto creado en esta recepción</small>}<small className="pos-reference">{row.id}</small></td><td data-label="Antes">{row.cantidad_anterior}</td><td data-label="Recibido" className="pos-positive">+{row.cantidad_recibida}</td><td data-label="Después">{row.cantidad_final}</td><td data-label="Motivo / referencia" className="pos-reason-cell">{row.motivo}</td></tr>)}</tbody></table></div>}<Pager data={state.data} page={page} setPage={setPage} /></>}
+    {open && <ReceiptDialog point={point} onClose={() => setOpen(false)} refresh={message => { setPage(1); refresh(message); }} />}
   </section>;
 }
 
@@ -264,10 +335,11 @@ function PointWorkspace({ point }) {
   const props = { point, revision, refresh, setTab };
   return <>
     {!point.activo && <p role="status">Punto inactivo: solo consulta.</p>}
-    <nav className="pos-tabs" aria-label="Secciones del punto de venta">{[['inventario', 'Inventario y conteo', Package], ['conteos', 'Historial de conteos', History], ['ventas', 'Ventas y contabilidad', ReceiptText], ['caja', 'Caja', Wallet]].map(([key, label, Icon]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => { setTab(key); setSuccess(''); }}><Icon size={18} /><span>{label}</span></button>)}</nav>
+    <nav className="pos-tabs" aria-label="Secciones del punto de venta">{[['inventario', 'Inventario y conteo', Package], ['recepciones', 'Recepciones', Plus], ['conteos', 'Historial de conteos', History], ['ventas', 'Ventas y contabilidad', ReceiptText], ['caja', 'Caja', Wallet]].map(([key, label, Icon]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => { setTab(key); setSuccess(''); }}><Icon size={18} /><span>{label}</span></button>)}</nav>
     <div className="pos-panel">
     {success && <p role="status" className="pos-success">{success}</p>}
     {tab === 'inventario' && <Inventory {...props} />}
+    {tab === 'recepciones' && <Receipts {...props} />}
     {tab === 'conteos' && <Counts {...props} />}
     {tab === 'ventas' && <Sales {...props} />}
     {tab === 'caja' && <Cash {...props} />}

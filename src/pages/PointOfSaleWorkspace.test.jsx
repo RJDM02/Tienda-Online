@@ -19,10 +19,54 @@ beforeEach(() => {
     if (url.includes('listar_punto_venta')) return reply(points);
     if (url.includes('/inventario/')) return reply(url.includes('/2/') ? [{ ...stock[0], id: 20, nombre: 'Mando' }] : stock);
     if (url.includes('/conteos/')) return reply(page([]));
+    if (url.includes('/recepciones/')) return reply(page([]));
+    if (url.includes('/catalogo-recepcion/')) return reply({ results: [{ producto: 3, nombre: 'Consola' }], condiciones: [{ id: 1, nombre: 'Nuevo' }], subcategorias: [{ id: 2, nombre: 'Consolas / Portátiles' }], garantias: [] });
     if (url.includes('/ventas/')) return reply({ ...page([{ id: 7, nombre: 'Consola', fecha: '2026-12-07', estado: 'procesado', moneda: 'USD', importe: '100.25', cobro_registrado: false }]), totales: [] });
     if (url.includes('/caja/')) return reply({ ...page([]), saldos: { USD: '50.25' }, monedas: ['USD', 'CUP'] });
     throw new Error(`Unexpected URL ${url}`);
   });
+});
+
+test('receipt requires selection and reason, confirms addition and preserves id on retry', async () => {
+  const original = apiFetch.getMockImplementation();
+  let failed = false;
+  apiFetch.mockImplementation(async (url, options) => {
+    if (options.method === 'POST' && !failed) { failed = true; throw new Error('Conexión interrumpida'); }
+    return original(url, options);
+  });
+  render(<PointOfSaleWorkspace />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Recepciones', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Recibir mercancía' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Consola Producto' }));
+  fireEvent.change(screen.getByLabelText('Unidades recibidas'), { target: { value: '10' } });
+  expect(screen.getByRole('button', { name: 'Revisar recepción' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Motivo / referencia de recepción'), { target: { value: 'Factura 123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar recepción' }));
+  expect(posts()).toHaveLength(0);
+  expect(screen.getByRole('dialog')).toHaveTextContent('+10 unidades');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar recepción', exact: true }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Conexión interrumpida');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar recepción', exact: true }));
+  await screen.findByText('Recepción registrada. Las unidades se sumaron al inventario.');
+  expect(posts()).toHaveLength(2);
+  expect(JSON.parse(posts()[0][1].body)).toEqual(JSON.parse(posts()[1][1].body));
+  expect(JSON.parse(posts()[0][1].body)).toMatchObject({ producto: 3, cantidad: 10, motivo: 'Factura 123' });
+});
+
+test('new product is submitted with its initial receipt and selected category', async () => {
+  render(<PointOfSaleWorkspace />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Recepciones', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Recibir mercancía' }));
+  await screen.findByRole('button', { name: 'Consola Producto' });
+  fireEvent.change(screen.getByLabelText('Tipo de recepción'), { target: { value: 'nuevo' } });
+  for (const [label, value] of [['Nombre del producto', 'Mando'], ['Condición', '1'], ['Categoría / subcategoría', '2'], ['Precio de venta (USD)', '25.50'], ['Unidades recibidas', '4'], ['Motivo / referencia de recepción', 'Entrega proveedor']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar recepción' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Se creará el producto');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar recepción', exact: true }));
+  await screen.findByText('Recepción registrada. Las unidades se sumaron al inventario.');
+  expect(JSON.parse(posts()[0][1].body)).toMatchObject({ nuevo_producto: { nombre: 'Mando', condicion: 1, sub_categoria: [2], precio: '25.50' }, cantidad: 4 });
 });
 
 test('counts require a reason and confirmation sends the original stock snapshot', async () => {

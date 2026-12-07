@@ -192,3 +192,18 @@
   .pos-dialog-shell .MuiDialogActions-root { padding: 14px 16px; }
   .pos-dialog-shell button { font-size: 12px; }
 }
+.pos-catalog-results { max-height: 230px; overflow-y: auto; margin: 12px 0; border: 1px solid #e1e5ec; border-radius: 10px; }
+.pos-catalog-results > button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 0; border-bottom: 1px solid #edf0f4; border-radius: 0; padding: 12px; background: white; }
+.pos-catalog-results > button[aria-pressed=true] { background: #eef5ff; color: #245bb1; }
+.pos-catalog-results strong, .pos-catalog-results small, .pos-receipt-selected strong, .pos-receipt-selected small { display: block; overflow-wrap: anywhere; }
+.pos-catalog-results small, .pos-receipt-selected small { color: #647084; margin-top: 4px; }
+.pos-catalog-results > p { padding: 12px; }
+.pos-receipt-selected { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #eef5ff; border-radius: 10px; padding: 12px; margin-top: 12px; }
+.pos-receipt-review { background: #f5f8fc; padding: 16px; border-radius: 12px; overflow-wrap: anywhere; }
+.pos-receipt-review > strong { font-size: 26px; color: #217248; }
+.pos-receipt-form { display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 64px); overflow: hidden; }
+.pos-receipt-form > .MuiDialogTitle-root, .pos-receipt-form > .MuiDialogActions-root { flex-shrink: 0; }
+.pos-receipt-form > .MuiDialogContent-root { min-height: 0; overflow-y: auto; }
+@media (max-width: 600px) {
+  .pos-receipt-form .pos-form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
