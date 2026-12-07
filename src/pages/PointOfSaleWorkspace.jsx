@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import { Store, Package, ClipboardCheck, History, ReceiptText, Wallet, RefreshCw, Search, ArrowRight, Plus, Check, Info } from 'lucide-react';
 import { apiFetch } from '../auth/session';
 import { API_URL } from '../config/apiConfig';
 import './pointOfSale.css';
@@ -57,58 +58,89 @@ const dateTime = value => new Date(value).toLocaleString('es');
 const endpoint = (point, resource) => `/puntos-venta/${point.id}/${resource}/`;
 
 function Notice({ state }) {
-  if (state.loading) return <p role="status">Cargando…</p>;
+  if (state.loading) return <div className="pos-loading" role="status"><RefreshCw size={18} /> Cargando información…</div>;
   if (state.error) return <p className="pos-error" role="alert">{state.error}</p>;
   return null;
 }
 
 function Pager({ data, page, setPage }) {
-  return <div className="pos-actions">
-    <button disabled={!data.previous} onClick={() => setPage(page - 1)}>Anterior</button>
-    <span>Página {page} · {data.count} registros</span>
-    <button disabled={!data.next} onClick={() => setPage(page + 1)}>Siguiente</button>
+  if (!data.count) return null;
+  return <div className="pos-pagination">
+    <span>{data.count} {data.count === 1 ? 'registro' : 'registros'}{(data.previous || data.next) && ` · Página ${page}`}</span>
+    {(data.previous || data.next) && <div className="pos-button-group"><button type="button" disabled={!data.previous} onClick={() => setPage(page - 1)}>Anterior</button>
+      <button type="button" disabled={!data.next} onClick={() => setPage(page + 1)}>Siguiente</button></div>}
   </div>;
+}
+
+function EmptyState({ icon: Icon = Package, title, children, action }) {
+  return <div className="pos-empty"><span className="pos-empty-icon"><Icon size={28} /></span><h3>{title}</h3><p>{children}</p>{action}</div>;
+}
+
+function SectionHeading({ title, children, action }) {
+  return <div className="pos-section-heading"><div><h2>{title}</h2><p>{children}</p></div>{action}</div>;
+}
+
+function Difference({ value }) {
+  return <span className={`pos-badge ${value === 0 ? 'pos-badge-success' : value < 0 ? 'pos-badge-danger' : 'pos-badge-warning'}`}>{value > 0 ? '+' : ''}{value === 0 ? 'Coincide' : value}</span>;
 }
 
 function Inventory({ point, revision, refresh }) {
   const state = useLoad(endpoint(point, 'inventario'), revision);
   const [entries, setEntries] = useState({});
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('todos');
+  const [page, setPage] = useState(1);
   const [review, setReview] = useState(null);
   const mutation = useSubmit();
   const rows = state.data || [];
   const chosen = rows.filter(row => entries[row.id]?.count !== undefined && entries[row.id].count !== '');
+  const filtered = rows.filter(row => row.nombre.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
+    (filter === 'todos' || (filter === 'stock' && row.cantidad > 0) || (filter === 'agotados' && row.cantidad === 0) ||
+      (filter === 'contados' && entries[row.id]?.count !== undefined && entries[row.id].count !== '')));
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 15)));
+  const visible = filtered.slice((currentPage - 1) * 15, currentPage * 15);
+  const validCount = chosen.length > 0 && chosen.every(row => {
+    const entry = entries[row.id];
+    return entry.reason?.trim() && Number.isInteger(Number(entry.count)) && Number(entry.count) >= 0 && Number(entry.count) <= 2147483647;
+  });
   function update(row, field, value) {
     setEntries(previous => ({ ...previous, [row.id]: { ...previous[row.id], [field]: value } }));
   }
   function prepare(event) {
     event.preventDefault();
+    if (!validCount) return;
     setReview(chosen.map(row => ({ ...row, count: Number(entries[row.id].count), reason: entries[row.id].reason.trim() })));
   }
   return <section>
-    <p>Registra las cantidades físicas. Al confirmar se rectifica el inventario y se notifica a los administradores y encargados del punto. Cada línea necesita un motivo, incluso si coincide.</p>
+    <SectionHeading title="Inventario del punto" action={<button type="button" className="pos-secondary" disabled={chosen.length > 0 || state.loading} title={chosen.length ? 'Guarda o descarta el conteo antes de actualizar' : 'Consultar existencias actuales'} onClick={() => { setEntries({}); refresh(); }}><RefreshCw size={16} />Actualizar</button>}>
+      Consulta las existencias y registra el resultado de tu conteo físico.
+    </SectionHeading>
     <Notice state={state} />
     {state.data && <form onSubmit={prepare}>
-      <div className="pos-actions">
-        <label>Buscar producto<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
-        <button type="button" onClick={() => { setEntries({}); refresh(); }}>Actualizar inventario y descartar borrador</button>
+      <div className="pos-inventory-summary"><div><Package size={19} /><span><strong>{rows.length}</strong> productos y variantes</span></div><div><strong>{rows.reduce((total, row) => total + row.cantidad, 0)}</strong> unidades disponibles</div><div><span className="pos-muted">Sin existencias</span><strong>{rows.filter(row => row.cantidad === 0).length}</strong></div></div>
+      <div className="pos-toolbar">
+        <label className="pos-search">Buscar producto<span><Search size={18} /><input type="search" placeholder="Nombre del producto o variante…" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></span></label>
+        <label>Mostrar<select value={filter} onChange={e => { setFilter(e.target.value); setPage(1); }}><option value="todos">Todos</option><option value="stock">Disponibles</option><option value="agotados">Sin existencias</option><option value="contados">Contados</option></select></label>
       </div>
-      {!rows.length ? <p>No hay inventario asignado a este punto de venta.</p> : <>
-        <div className="pos-table-wrap"><table><thead><tr><th>Producto / variante</th><th>Existencias</th><th>Conteo físico</th><th>Diferencia</th><th>Motivo</th></tr></thead>
-          <tbody>{rows.map(row => {
+      {!rows.length ? <EmptyState title="Sin inventario asignado">Los productos aparecerán aquí cuando se asignen a este punto de venta.</EmptyState> : <>
+        <div className="pos-hint"><Info size={16} /><span>Deja en blanco los productos que no has contado. Cada resultado necesita un motivo.</span></div>
+        {!visible.length ? <EmptyState icon={Search} title="No hay coincidencias">Prueba con otro nombre o cambia el filtro de existencias.</EmptyState> : <div className="pos-table-wrap"><table className="pos-inventory-table pos-responsive-table"><thead><tr><th>Producto / variante</th><th>En sistema</th><th>Conteo físico</th><th>Diferencia</th><th>Motivo del conteo</th></tr></thead>
+          <tbody>{visible.map(row => {
             const entry = entries[row.id] || {};
             const selected = entry.count !== undefined && entry.count !== '';
-            return <tr key={row.id} hidden={!row.nombre.toLocaleLowerCase().includes(search.toLocaleLowerCase())}>
-              <td>{row.nombre}</td><td>{row.cantidad}</td>
-              <td><input aria-label={`Conteo de ${row.nombre}`} type="number" min="0" max="2147483647" step="1" disabled={!point.activo}
+            return <tr key={row.id} className={selected ? 'pos-row-counted' : ''}>
+              <td className="pos-product-cell"><strong>{row.nombre}</strong><small>Inventario #{row.id}</small></td><td data-label="En sistema"><span className={`pos-stock ${row.cantidad === 0 ? 'pos-muted' : ''}`}>{row.cantidad}</span></td>
+              <td data-label="Conteo físico"><input aria-label={`Conteo de ${row.nombre}`} type="number" min="0" max="2147483647" step="1" disabled={!point.activo}
                 value={entry.count ?? ''} onChange={e => update(row, 'count', e.target.value)} placeholder="Sin contar" /></td>
-              <td>{selected ? Number(entry.count) - row.cantidad : '—'}</td>
-              <td><input aria-label={`Motivo de ${row.nombre}`} maxLength="2000" disabled={!point.activo} required={selected}
-                value={entry.reason || ''} onChange={e => update(row, 'reason', e.target.value)} placeholder="Explica el resultado" /></td>
+              <td data-label="Diferencia">{selected ? <Difference value={Number(entry.count) - row.cantidad} /> : <span className="pos-muted">Pendiente</span>}</td>
+              <td className="pos-reason-cell" data-label="Motivo"><input aria-label={`Motivo de ${row.nombre}`} maxLength="2000" disabled={!point.activo} required={selected}
+                value={entry.reason || ''} onChange={e => update(row, 'reason', e.target.value)} placeholder="Ej.: conteo verificado, faltante…" /></td>
             </tr>;
-          })}</tbody></table></div>
-        <div className="pos-actions"><span>{chosen.length} productos contados</span>
-          <button className="pos-primary" disabled={!point.activo || !chosen.length || chosen.some(row => !entries[row.id]?.reason?.trim())}>Revisar conteo</button></div>
+          })}</tbody></table></div>}
+        <Pager data={{ count: filtered.length, previous: currentPage > 1, next: currentPage * 15 < filtered.length }} page={currentPage} setPage={setPage} />
+        <div className={`pos-count-footer ${chosen.length ? 'pos-count-footer-active' : ''}`}><div><strong>{chosen.length} productos contados</strong><small>Los cambios se aplican al confirmar el conteo.</small></div><div className="pos-button-group">
+          {chosen.length > 0 && <button type="button" className="pos-text-button" onClick={() => setEntries({})}>Descartar borrador</button>}
+          <button className="pos-primary" disabled={!point.activo || !validCount}>Revisar conteo<ArrowRight size={16} /></button></div></div>
       </>}
     </form>}
     <Dialog className="pos-dialog-shell" open={!!review} onClose={() => { if (!mutation.busy) setReview(null); }} fullWidth maxWidth="md">
@@ -127,18 +159,19 @@ function Inventory({ point, revision, refresh }) {
   </section>;
 }
 
-function Counts({ point, revision }) {
+function Counts({ point, revision, setTab }) {
   const [page, setPage] = useState(1);
   const state = useLoad(`${endpoint(point, 'conteos')}?page=${page}`, revision);
-  return <section><p>Historial permanente de conteos y rectificaciones. Para corregir un conteo, registra uno nuevo con su motivo.</p>
+  return <section><SectionHeading title="Historial de conteos">Consulta quién contó, qué cambió y por qué. Los registros se conservan sin sobrescribirse.</SectionHeading>
     <Notice state={state} />
     {state.data && <>
-      {!state.data.results.length && <p>Todavía no hay conteos registrados.</p>}
+      {!state.data.results.length && <EmptyState icon={ClipboardCheck} title="Todavía no hay conteos registrados">El primer conteo guardará aquí las cantidades, las diferencias y sus motivos.<button className="pos-secondary" onClick={() => setTab('inventario')}>Ir al inventario<ArrowRight size={16} /></button></EmptyState>}
       {state.data.results.map(count => <article className="pos-count" key={count.id}>
-        <h3>{dateTime(count.fecha)} · {count.autor}</h3><small>Referencia: {count.id}</small>
-        <div className="pos-table-wrap"><table><thead><tr><th>Producto</th><th>Antes</th><th>Contado</th><th>Diferencia</th><th>Motivo</th></tr></thead>
-          <tbody>{count.lineas.map(line => <tr key={line.inventario}><td>{line.nombre}</td><td>{line.cantidad_anterior}</td><td>{line.cantidad_contada}</td><td>{line.diferencia}</td><td>{line.motivo}</td></tr>)}</tbody>
+        <div className="pos-count-heading"><span className="pos-count-symbol"><ClipboardCheck size={20} /></span><div><h3>{dateTime(count.fecha)}</h3><p>{count.autor}</p></div><span className="pos-badge">{count.lineas.length} productos · {count.lineas.filter(line => line.diferencia !== 0).length} rectificados</span></div>
+        <div className="pos-table-wrap"><table className="pos-responsive-table"><thead><tr><th>Producto</th><th>Antes</th><th>Contado</th><th>Diferencia</th><th>Motivo</th></tr></thead>
+          <tbody>{count.lineas.map(line => <tr key={line.inventario}><td className="pos-product-cell"><strong>{line.nombre}</strong></td><td data-label="Antes">{line.cantidad_anterior}</td><td data-label="Contado">{line.cantidad_contada}</td><td data-label="Diferencia"><Difference value={line.diferencia} /></td><td data-label="Motivo" className="pos-reason-cell">{line.motivo}</td></tr>)}</tbody>
         </table></div>
+        <small className="pos-reference">Referencia: {count.id}</small>
       </article>)}
       <Pager data={state.data} page={page} setPage={setPage} />
     </>}
@@ -152,17 +185,19 @@ function CashDialog({ point, initial, currencies = [], onClose, refresh }) {
   const update = (field, value) => setValues(previous => ({ ...previous, [field]: value }));
   return <Dialog className="pos-dialog-shell" open onClose={() => { if (!mutation.busy) onClose(); }} fullWidth maxWidth="sm">
     <form className="pos-dialog" onSubmit={e => { e.preventDefault(); mutation.submit(endpoint(point, 'caja'), values, () => { onClose(); refresh('Movimiento de caja registrado.'); }); }}>
-      <DialogTitle>{values.tipo === 'cobro' ? `Registrar cobro de venta #${values.venta_id}` : values.tipo === 'reembolso' ? 'Registrar devolución de dinero' : 'Nuevo movimiento de caja'}</DialogTitle>
+      <DialogTitle>{values.tipo === 'cobro' ? `Registrar cobro de venta #${values.venta_id}` : values.tipo === 'reembolso' ? 'Registrar devolución de dinero' : values.tipo === 'apertura' ? 'Registrar saldo inicial' : 'Nuevo movimiento de caja'}</DialogTitle>
       <DialogContent>
-        {fixed ? <p>{money(initial.importe)} {initial.moneda}. {values.tipo === 'reembolso' ? 'Confirma únicamente si ya entregaste este dinero al cliente.' : 'Confirma únicamente cuando hayas recibido el dinero.'}</p> : <>
+        <p className="pos-dialog-location"><Store size={16} />{point.nombre}</p>
+        {fixed ? <><div className="pos-payment-amount"><span>Importe de la operación</span><strong>{money(initial.importe)} <small>{initial.moneda}</small></strong></div><p>{values.tipo === 'reembolso' ? 'Confirma únicamente si ya entregaste este dinero al cliente.' : 'Confirma únicamente cuando hayas recibido el dinero.'}</p></> : <>
           <label>Tipo<select value={values.tipo} onChange={e => update('tipo', e.target.value)}>
             <option value="entrada">Entrada de efectivo</option><option value="salida">Salida / entrega de efectivo</option><option value="apertura">Saldo inicial de caja</option>
           </select></label>
-          <label>Moneda<select required value={values.moneda} onChange={e => update('moneda', e.target.value)}><option value="">Seleccionar</option>{currencies.map(currency => <option key={currency}>{currency}</option>)}</select></label>
+          <div className="pos-form-grid"><label>Moneda<select required value={values.moneda} onChange={e => update('moneda', e.target.value)}><option value="">Seleccionar</option>{currencies.map(currency => <option key={currency}>{currency}</option>)}</select></label>
           <label>Importe<input type="number" min={values.tipo === 'apertura' ? '0' : '0.01'} step="0.01" max="999999999999.99" required value={values.importe} onChange={e => update('importe', e.target.value)} /></label>
+          </div>
         </>}
         {values.tipo === 'cobro' && <label>Medio de cobro<select value={values.metodo} onChange={e => update('metodo', e.target.value)}><option value="efectivo">Efectivo (entra en caja)</option><option value="transferencia">Transferencia (no entra en caja)</option></select></label>}
-        <label>Motivo / referencia<textarea required maxLength="2000" value={values.motivo} onChange={e => update('motivo', e.target.value)} /></label>
+        <label>Motivo / referencia<textarea required maxLength="2000" placeholder="Describe el movimiento o indica la referencia del pago" value={values.motivo} onChange={e => update('motivo', e.target.value)} /></label>
         {mutation.error && <p className="pos-error" role="alert">{mutation.error}</p>}
       </DialogContent>
       <DialogActions><button type="button" disabled={mutation.busy} onClick={onClose}>Cancelar</button><button className="pos-primary" disabled={mutation.busy || !values.motivo.trim()}>{mutation.busy ? 'Guardando…' : 'Registrar movimiento'}</button></DialogActions>
@@ -177,39 +212,45 @@ function Sales({ point, revision, refresh }) {
   const query = new URLSearchParams({ page, ...Object.fromEntries(Object.entries(dates).filter(([, value]) => value)) });
   const state = useLoad(`${endpoint(point, 'ventas')}?${query}`, revision);
   return <section>
-    <p>Ventas del punto de venta, realizadas por cualquier trabajador. Los totales incluyen las ventas procesadas vigentes; las canceladas y devueltas no suman.</p>
-    <div className="pos-actions">{['desde', 'hasta'].map(key => <label key={key}>{key === 'desde' ? 'Desde' : 'Hasta'}<input type="date" value={dates[key]} onChange={e => { setDates({ ...dates, [key]: e.target.value }); setPage(1); }} /></label>)}</div>
+    <SectionHeading title="Ventas y contabilidad">Todas las ventas de este punto, con sus importes y cobros registrados.</SectionHeading>
+    <div className="pos-toolbar pos-date-filters">{['desde', 'hasta'].map(key => <label key={key}>{key === 'desde' ? 'Desde' : 'Hasta'}<input type="date" value={dates[key]} onChange={e => { setDates({ ...dates, [key]: e.target.value }); setPage(1); }} /></label>)}
+      {(dates.desde || dates.hasta) ? <button className="pos-text-button" onClick={() => { setDates({ desde: '', hasta: '' }); setPage(1); }}>Limpiar fechas</button> : <span className="pos-filter-caption">Todo el historial</span>}
+    </div>
     <Notice state={state} />
     {state.data && <>
-      <div className="pos-cards">{state.data.totales.map(total => <article key={total.moneda_nombre}><span>Ventas vigentes · {total.moneda_nombre}</span><strong>{money(total.ventas)}</strong><small>Comisión del punto: {money(total.comision_punto)}</small></article>)}</div>
-      <div className="pos-table-wrap"><table><thead><tr><th>Venta / fecha</th><th>Producto</th><th>Cliente</th><th>Estado</th><th>Importe</th><th>Cobro</th></tr></thead>
-        <tbody>{state.data.results.map(sale => <tr key={sale.id}><td>#{sale.id}<br />{sale.fecha}</td><td>{sale.nombre}</td><td>{sale.cliente || '—'}</td><td>{sale.estado}</td><td>{money(sale.importe)} {sale.moneda}</td>
-          <td>{sale.cobro_registrado ? 'Registrado' : sale.estado === 'procesado' ? <button disabled={!point.activo} onClick={() => setCollection({ tipo: 'cobro', venta_id: sale.id, moneda: sale.moneda, importe: sale.importe })}>Registrar cobro</button> : '—'}</td></tr>)}</tbody>
-      </table></div>
-      {!state.data.results.length && <p>No hay ventas en este período.</p>}
+      {state.data.totales.length > 0 && <><div className="pos-cards">{state.data.totales.map(total => <article key={total.moneda_nombre} className="pos-summary-card"><div className="pos-card-label"><span>{total.moneda_nombre || 'Sin moneda'}</span><ReceiptText size={18} /></div><span className="pos-muted">Ventas vigentes</span><strong>{money(total.ventas)}</strong><small>Comisión del punto <b>{money(total.comision_punto)}</b></small></article>)}</div>
+        <p className="pos-summary-note">Totales del período, sin ventas canceladas ni devueltas. Los cobros se registran por separado.</p></>}
+      {state.data.results.length > 0 ? <div className="pos-table-wrap"><table className="pos-responsive-table pos-sales-table"><thead><tr><th>Venta / fecha</th><th>Producto</th><th>Cliente</th><th>Estado</th><th>Importe</th><th>Cobro</th></tr></thead>
+        <tbody>{state.data.results.map(sale => <tr key={sale.id}><td className="pos-sale-id"><strong>#{sale.id}</strong><small>{sale.fecha}</small></td><td className="pos-product-cell"><strong>{sale.nombre}</strong></td><td data-label="Cliente">{sale.cliente || 'Sin nombre'}</td><td data-label="Estado"><span className={`pos-badge ${sale.estado === 'procesado' ? 'pos-badge-success' : ''}`}>{sale.estado === 'procesado' ? 'Procesada' : 'Cancelada'}</span></td><td data-label="Importe" className="pos-amount">{money(sale.importe)} <small>{sale.moneda}</small></td>
+          <td data-label="Cobro">{sale.cobro_registrado ? <span className="pos-paid"><Check size={15} />Registrado</span> : sale.estado === 'procesado' ? <button className="pos-secondary" disabled={!point.activo} onClick={() => setCollection({ tipo: 'cobro', venta_id: sale.id, moneda: sale.moneda, importe: sale.importe })}>Registrar cobro</button> : '—'}</td></tr>)}</tbody>
+      </table></div> : <EmptyState icon={ReceiptText} title="No hay ventas en este período">Las ventas del punto aparecerán aquí. Puedes cambiar las fechas para consultar otro período.</EmptyState>}
       <Pager data={state.data} page={page} setPage={setPage} />
     </>}
     {collection && <CashDialog point={point} initial={collection} onClose={() => setCollection(null)} refresh={refresh} />}
   </section>;
 }
 
-function Cash({ point, revision, refresh }) {
+function Cash({ point, revision, refresh, setTab }) {
   const [page, setPage] = useState(1);
   const [movement, setMovement] = useState(null);
   const state = useLoad(`${endpoint(point, 'caja')}?page=${page}`, revision);
   return <section>
-    <p>Saldo esperado de efectivo = saldo inicial + cobros en efectivo + entradas − salidas − reembolsos registrados. Registra los cobros desde Ventas. Las transferencias quedan en el historial y no suman al efectivo.</p>
+    <SectionHeading title="Caja del punto" action={state.data?.count > 0 && <button className="pos-primary" disabled={!point.activo} onClick={() => setMovement({})}><Plus size={17} />Registrar movimiento</button>}>
+      Controla el efectivo esperado y consulta cada entrada y salida.
+    </SectionHeading>
     <Notice state={state} />
     {state.data && <>
-      <div className="pos-cards">{Object.entries(state.data.saldos).map(([currency, balance]) => <article key={currency}><span>Efectivo esperado · {currency}</span><strong>{money(balance)}</strong>{Number(balance) < 0 && <small className="pos-error">Saldo negativo: revisa cobros y movimientos pendientes.</small>}</article>)}</div>
-      {!Object.keys(state.data.saldos).length && <p>Aún no hay movimientos de efectivo. Registra el saldo inicial antes de comenzar.</p>}
-      <div className="pos-actions"><button className="pos-primary" disabled={!point.activo} onClick={() => setMovement({})}>Registrar movimiento</button></div>
-      <div className="pos-table-wrap"><table><thead><tr><th>Fecha / autor</th><th>Movimiento</th><th>Importe</th><th>Medio</th><th>Motivo / referencia</th><th>Devolución</th></tr></thead>
-        <tbody>{state.data.results.map(row => <tr key={row.id}><td>{dateTime(row.fecha)}<br />{row.autor}</td><td>{row.tipo}{row.venta_id && ` · Venta #${row.venta_id}`}</td><td>{['salida', 'reembolso'].includes(row.tipo) ? '−' : '+'}{money(row.importe)} {row.moneda}</td><td>{row.metodo}</td><td>{row.motivo}</td>
-          <td>{row.reembolsado ? 'Reembolsado' : row.puede_reembolsar ? <button disabled={!point.activo} onClick={() => setMovement({ tipo: 'reembolso', reembolso_de: row.id, moneda: row.moneda, importe: row.importe, metodo: row.metodo })}>Registrar reembolso</button> : '—'}</td></tr>)}</tbody>
-      </table></div>
-      {!state.data.results.length && <p>No hay movimientos registrados.</p>}
+      {state.data.count === 0 ? <EmptyState icon={Wallet} title="Empieza con el saldo de tu caja" action={<button className="pos-primary" disabled={!point.activo} onClick={() => setMovement({ tipo: 'apertura' })}><Plus size={17} />Registrar saldo inicial</button>}>Indica cuánto efectivo tienes en cada moneda. Después registra los cobros y movimientos para mantener el saldo al día.</EmptyState> : <>
+        <div className="pos-cards">{Object.entries(state.data.saldos).map(([currency, balance]) => <article className="pos-summary-card pos-cash-card" key={currency}><div className="pos-card-label"><span>{currency}</span><Wallet size={18} /></div><span className="pos-muted">Efectivo esperado</span><strong>{money(balance)}</strong>{Number(balance) < 0 ? <small className="pos-negative">Saldo negativo: revisa los movimientos.</small> : <small>Según movimientos registrados</small>}</article>)}</div>
+        {!Object.keys(state.data.saldos).length && <p className="pos-hint"><Info size={16} />Aún no hay movimientos en efectivo. Las transferencias no suman al saldo de caja.</p>}
+        <div className="pos-table-title"><h3>Movimientos de caja</h3><span>{state.data.count} registros</span></div>
+        <div className="pos-table-wrap"><table className="pos-responsive-table"><thead><tr><th>Fecha / autor</th><th>Movimiento</th><th>Importe</th><th>Medio</th><th>Motivo / referencia</th><th>Devolución</th></tr></thead>
+          <tbody>{state.data.results.map(row => <tr key={row.id}><td className="pos-product-cell"><strong>{dateTime(row.fecha)}</strong><small>{row.autor}</small></td><td data-label="Movimiento"><span className="pos-badge">{{ apertura: 'Saldo inicial', entrada: 'Entrada', salida: 'Salida', cobro: 'Cobro', reembolso: 'Reembolso' }[row.tipo]}</span>{row.venta_id && <small>Venta #{row.venta_id}</small>}</td><td data-label="Importe" className={`pos-amount ${['salida', 'reembolso'].includes(row.tipo) ? 'pos-negative' : 'pos-positive'}`}>{['salida', 'reembolso'].includes(row.tipo) ? '−' : '+'}{money(row.importe)} <small>{row.moneda}</small></td><td data-label="Medio">{row.metodo === 'efectivo' ? 'Efectivo' : 'Transferencia'}</td><td data-label="Motivo" className="pos-reason-cell">{row.motivo}</td>
+            <td data-label="Devolución">{row.reembolsado ? 'Reembolsado' : row.puede_reembolsar ? <button className="pos-secondary" disabled={!point.activo} onClick={() => setMovement({ tipo: 'reembolso', reembolso_de: row.id, moneda: row.moneda, importe: row.importe, metodo: row.metodo })}>Registrar reembolso</button> : '—'}</td></tr>)}</tbody>
+        </table></div>
+      </>}
       <Pager data={state.data} page={page} setPage={setPage} />
+      <div className="pos-cash-help"><Info size={18} /><div><strong>¿Cómo se calcula el saldo?</strong><p>Saldo inicial + cobros en efectivo + entradas − salidas − reembolsos. Las transferencias quedan registradas, pero no suman al efectivo.</p><button className="pos-text-button" onClick={() => setTab('ventas')}>Ir a ventas para registrar cobros<ArrowRight size={15} /></button></div></div>
       {movement && <CashDialog point={point} initial={movement} currencies={state.data.monedas} onClose={() => setMovement(null)} refresh={refresh} />}
     </>}
   </section>;
@@ -220,15 +261,17 @@ function PointWorkspace({ point }) {
   const [revision, setRevision] = useState(0);
   const [success, setSuccess] = useState('');
   function refresh(message = '') { setSuccess(message); setRevision(value => value + 1); }
-  const props = { point, revision, refresh };
+  const props = { point, revision, refresh, setTab };
   return <>
     {!point.activo && <p role="status">Punto inactivo: solo consulta.</p>}
-    <nav className="pos-tabs" aria-label="Secciones del punto de venta">{[['inventario', 'Inventario y conteo'], ['conteos', 'Historial de conteos'], ['ventas', 'Ventas y contabilidad'], ['caja', 'Caja']].map(([key, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => { setTab(key); setSuccess(''); }}>{label}</button>)}</nav>
+    <nav className="pos-tabs" aria-label="Secciones del punto de venta">{[['inventario', 'Inventario y conteo', Package], ['conteos', 'Historial de conteos', History], ['ventas', 'Ventas y contabilidad', ReceiptText], ['caja', 'Caja', Wallet]].map(([key, label, Icon]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => { setTab(key); setSuccess(''); }}><Icon size={18} /><span>{label}</span></button>)}</nav>
+    <div className="pos-panel">
     {success && <p role="status" className="pos-success">{success}</p>}
     {tab === 'inventario' && <Inventory {...props} />}
     {tab === 'conteos' && <Counts {...props} />}
     {tab === 'ventas' && <Sales {...props} />}
     {tab === 'caja' && <Cash {...props} />}
+    </div>
   </>;
 }
 
@@ -238,10 +281,13 @@ export default function PointOfSaleWorkspace() {
   const [selected, setSelected] = useState('');
   const points = Array.isArray(state.data) ? state.data : state.data?.results || [];
   const point = points.find(value => String(value.id) === selected) || points[0];
-  return <main className="pos-workspace">
-    <header><div><h1>Mi punto de venta</h1><p>Inventario, conteos, ventas y caja de los puntos a los que tienes acceso.</p></div><button onClick={() => setRevision(value => value + 1)}>Actualizar puntos</button></header>
+  return <main className="pos-workspace"><div className="pos-container">
+    <header className="pos-page-heading"><div><span className="pos-eyebrow">OPERACIÓN DIARIA</span><h1>Mi punto de venta</h1><p>El inventario y las cuentas de tu punto, en un solo lugar.</p></div><div className="pos-location-control">
+      {point && <label className="pos-point-select">Punto de venta<div><Store size={18} /><select value={point.id} onChange={e => setSelected(e.target.value)}>{points.map(value => <option key={value.id} value={value.id}>{value.nombre}{value.activo ? '' : ' (inactivo)'}</option>)}</select></div></label>}
+      <button className="pos-icon-button" title="Actualizar puntos" aria-label="Actualizar puntos" disabled={state.loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={18} /></button>
+    </div></header>
     <Notice state={state} />
-    {state.data && !points.length && <p>No tienes puntos de venta asignados. Solicita a un administrador que revise tu asignación.</p>}
-    {point && <><label className="pos-point-select">Punto de venta<select value={point.id} onChange={e => setSelected(e.target.value)}>{points.map(value => <option key={value.id} value={value.id}>{value.nombre}{value.activo ? '' : ' (inactivo)'}</option>)}</select></label><PointWorkspace key={point.id} point={point} /></>}
-  </main>;
+    {state.data && !points.length && <EmptyState icon={Store} title="No tienes puntos de venta asignados">Solicita a un administrador que revise tu asignación.</EmptyState>}
+    {point && <PointWorkspace key={point.id} point={point} />}
+  </div></main>;
 }

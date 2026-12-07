@@ -85,6 +85,40 @@ test('unassigned workers see an explanation and do not request inventory', async
   expect(apiFetch).toHaveBeenCalledTimes(1);
 });
 
+test('inventory pagination and search preserve all counted rows in the review', async () => {
+  const original = apiFetch.getMockImplementation();
+  apiFetch.mockImplementation((url, options) => url.includes('/inventario/')
+    ? Promise.resolve(reply(Array.from({ length: 16 }, (_, index) => ({ ...stock[0], id: index + 1, nombre: `Producto ${index + 1}` }))))
+    : original(url, options));
+  render(<PointOfSaleWorkspace />);
+  fireEvent.change(await screen.findByLabelText('Conteo de Producto 1'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Motivo de Producto 1'), { target: { value: 'Primer faltante' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  fireEvent.change(screen.getByLabelText('Conteo de Producto 16'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Motivo de Producto 16'), { target: { value: 'Segundo faltante' } });
+  fireEvent.change(screen.getByLabelText('Buscar producto'), { target: { value: 'Producto 1' } });
+  expect(screen.getByLabelText('Conteo de Producto 1')).toHaveValue(4);
+  expect(screen.getByLabelText('Conteo de Producto 16')).toHaveValue(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar conteo' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Primer faltante');
+  expect(dialog).toHaveTextContent('Segundo faltante');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar rectificaciones' }));
+  await screen.findByText('Conteo registrado.');
+  expect(JSON.parse(posts()[0][1].body).lineas.map(line => line.inventario)).toEqual([1, 16]);
+});
+
+test('empty history hides navigation and an empty cash register starts with opening balance', async () => {
+  render(<PointOfSaleWorkspace />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Historial de conteos' }));
+  await screen.findByText('Todavía no hay conteos registrados');
+  expect(screen.queryByRole('button', { name: 'Anterior' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Caja', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar saldo inicial' }));
+  expect(screen.getByLabelText('Tipo')).toHaveValue('apertura');
+  expect(screen.getByRole('button', { name: 'Registrar movimiento' })).toBeDisabled();
+});
+
 test('cash history errors stay visible instead of displaying a misleading zero balance', async () => {
   const original = apiFetch.getMockImplementation();
   apiFetch.mockImplementation((url, options) => url.includes('/caja/') ? Promise.resolve(reply({ detail: 'Acceso revocado' }, false)) : original(url, options));
