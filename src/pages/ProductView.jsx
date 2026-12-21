@@ -661,7 +661,7 @@ const ProductView = ({ onShowLogin = () => {} }) => {
               </span>
               {hasDiscount() && <span className="pv-badge pv-badge--sale">-{product.descuento}%</span>}
               {(isManager || isAdmin) && (
-                <span className="pv-badge pv-badge--info">Stock total: {product.total_item > 5 ? 5 : product.total_item}</span>
+                <span className="pv-badge pv-badge--info">Stock total: {isAdmin ? product.total_item : Math.min(product.total_item, 5)}</span>
               )}
             </div>
           </div>
