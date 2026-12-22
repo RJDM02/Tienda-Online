@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
 import apiClient from '../auth/apiClient';
 import { API_URL } from '../config/apiConfig';
+import { useStockSourceSelection } from './StockSourceSelection';
 
 export const orderActionState = { procesar: 'pendiente', cancelar: 'pendiente', devolver: 'procesado', editar: 'pendiente', reembolsar: 'devuelto' };
 export const eligibleOrderLines = (order, action) => order.lineas.filter(line =>
@@ -34,6 +35,7 @@ const requestAuth = () => {
 
 export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCost, couriers = [], deliveries = [], unified = false, filters, selectedSaleIds = [], onSelectSales, externalLoading = false, onLegacyProcessed }) {
   const [messageApi, messageHolder] = message.useMessage();
+  const { chooseStockSources, stockSourceModal } = useStockSourceSelection();
   const [data, setData] = useState({ results: [], count: 0 });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -80,10 +82,19 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
       if (delivery !== undefined) payload.domicilio_id = delivery;
     }
     try {
+      let sources;
+      if (action === 'procesar') {
+        const saleIds = order.venta_legacy_id ? [order.venta_legacy_id]
+          : order.lineas.filter(line => selected.includes(line.id)).map(line => line.venta_id);
+        sources = await chooseStockSources(saleIds);
+        if (!sources) return;
+        payload.origenes = sources;
+      }
       if (order.venta_legacy_id) {
         const legacyPayload = action === 'editar'
           ? { ...(courier !== undefined ? { mensajero_id: courier } : {}), ...(delivery !== undefined ? { domicilio_id: delivery } : {}) }
           : { estado: action === 'procesar' ? 'procesado' : 'cancelado', ...(reason ? { motivo: reason } : {}) };
+        if (action === 'procesar') legacyPayload.punto_venta_origen_id = sources[order.venta_legacy_id];
         await apiClient.patch(`${API_URL}/editar_venta/${order.venta_legacy_id}/`, legacyPayload, requestAuth());
         if (action === 'procesar') await onLegacyProcessed?.(order.venta_legacy_id);
       } else {
@@ -116,6 +127,7 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
 
   return <section className="bg-white rounded-2xl shadow-lg p-4 mb-6">
     {messageHolder}
+    {stockSourceModal}
     <h2>{unified ? 'Ventas' : 'Pedidos agrupados'}</h2>
     <p>Los importes corresponden a los productos. El domicilio se gestiona por separado.</p>
     {!unified && <Input.Search placeholder="Buscar cliente, teléfono o producto" allowClear onSearch={value => { setSearch(value); setPage(1); onSelectSales?.([]); }} />}

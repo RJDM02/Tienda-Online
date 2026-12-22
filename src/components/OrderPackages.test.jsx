@@ -1,12 +1,13 @@
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import OrderPackages, { eligibleOrderLines } from './OrderPackages';
 import apiClient from '../auth/apiClient';
 
-jest.mock('../auth/apiClient', () => ({ get: jest.fn(), patch: jest.fn() }));
+jest.mock('../auth/apiClient', () => ({ get: jest.fn(), post: jest.fn(), patch: jest.fn() }));
 
 // Exercise real Ant Design tables/modals; CI rendering can exceed Jest's 5s default.
-jest.setTimeout(15000);
+jest.setTimeout(60000);
+configure({ asyncUtilTimeout: 10000 });
 
 const order = {
   id: 'dff613b4-11cb-4de2-a61a-f427e84024ae', estado: 'parcialmente_procesado',
@@ -14,7 +15,7 @@ const order = {
   lineas: [
     { id: 1, nombre: 'Pistola', estado: 'procesado', importe: '100', moneda: 'USD', cliente: 'Ana', sede: 'Principal' },
     { id: 2, nombre: 'Pistola', estado: 'procesado', importe: '100', moneda: 'USD', cliente: 'Ana', sede: 'Lawton' },
-    { id: 3, nombre: 'Otro', estado: 'pendiente', importe: '100', moneda: 'USD', cliente: 'Ana', sede: 'Lawton' },
+    { id: 3, venta_id: 6000, nombre: 'Otro', estado: 'pendiente', importe: '100', moneda: 'USD', cliente: 'Ana', sede: 'Lawton' },
     { id: 4, nombre: 'Devuelto', estado: 'devuelto', importe: '100', moneda: 'USD', reembolso_confirmado: null },
     { id: 5, nombre: 'Pagado', estado: 'devuelto', importe: '100', moneda: 'USD', reembolso_confirmado: '2026-11-28' }
   ]
@@ -35,6 +36,10 @@ beforeEach(() => {
   localStorage.setItem('authToken', 'admin-access');
   apiClient.get.mockResolvedValue({ data: { results: [order], count: 1 } });
   apiClient.patch.mockResolvedValue({ data: order });
+  apiClient.post.mockImplementation((url, body) => Promise.resolve({ data: { ventas: body.venta_ids.map(id => ({
+    venta_id: id, nombre: 'Hub USB', grupo: 'producto:1', origen_actual: null,
+    opciones: [{ punto_venta_id: null, nombre: 'Sede Principal', disponible: 5, reservadas: 1 }]
+  })) } }));
 });
 
 test('a partial return submits only selected processed units', async () => {
@@ -77,6 +82,9 @@ test('a rejected operation keeps the selection open and does not report success'
   render(<OrderPackages scope="pendientes" onChanged={onChanged} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Procesar' }));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }));
+  const sourceButton = await screen.findByRole('button', { name: 'Confirmar origen y procesar' });
+  await waitFor(() => expect(sourceButton).toBeEnabled());
+  fireEvent.click(sourceButton);
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1));
   expect(onChanged).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -139,8 +147,12 @@ test('legacy processing uses the original endpoint and preserves its notificatio
   render(<OrderPackages unified scope="pendientes" onLegacyProcessed={notify} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Procesar' }));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }));
+  const sourceButton = await screen.findByRole('button', { name: 'Confirmar origen y procesar' });
+  await waitFor(() => expect(sourceButton).toBeEnabled());
+  expect(apiClient.patch).not.toHaveBeenCalled();
+  fireEvent.click(sourceButton);
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining('/editar_venta/5700/'),
-    { estado: 'procesado' }, expect.any(Object)));
+    { estado: 'procesado', punto_venta_origen_id: null }, expect.any(Object)));
   await waitFor(() => expect(notify).toHaveBeenCalledWith(5700));
 });
 
@@ -154,6 +166,19 @@ test('legacy cancellation requires a reason and sends it to the original endpoin
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar' }));
   await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining('/editar_venta/5700/'),
     { estado: 'cancelado', motivo: 'Cliente cancela' }, expect.any(Object)));
+});
+
+test('processing a selected order unit sends its sale origin, not its line ID', async () => {
+  const pending = { ...order, lineas: [{ ...order.lineas[2], venta_id: 6000 }] };
+  apiClient.get.mockResolvedValue({ data: { results: [pending], count: 1 } });
+  render(<OrderPackages scope="pendientes" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Procesar' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }));
+  const submit = await screen.findByRole('button', { name: 'Confirmar origen y procesar' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith(expect.stringContaining(`/pedidos/${order.id}/accion/`),
+    { accion: 'procesar', lineas: [3], origenes: { 6000: null } }, expect.any(Object)));
 });
 
 test('selecting mixed rows includes only active sale IDs, never history or line IDs', async () => {

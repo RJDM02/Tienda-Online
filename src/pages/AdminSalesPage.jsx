@@ -5,10 +5,12 @@ import axios from '../auth/apiClient';
 import moment from 'moment';
 import OrderSoldAlert from '../components/OrderSoldAlert';
 import { API_URL } from '../config/apiConfig';
+import { useStockSourceSelection } from '../components/StockSourceSelection';
 const { Option } = Select;
 const { RangePicker } = DatePicker;
 
 const AdminSalesPage = () => {
+  const { chooseStockSources, stockSourceModal } = useStockSourceSelection();
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
@@ -143,6 +145,11 @@ const AdminSalesPage = () => {
     try {
       const values = await form.validateFields();
       setEditLoading(true);
+      if (values.estado === 'procesado') {
+        const sources = await chooseStockSources([editingSaleId]);
+        if (!sources) { setEditLoading(false); return; }
+        values.punto_venta_origen_id = sources[editingSaleId];
+      }
       const token = localStorage.getItem('authToken');
       
       // Enviar hora local para evitar corrimientos UTC en produccion.
@@ -169,7 +176,7 @@ const AdminSalesPage = () => {
       fetchSales();
       setEditLoading(false);
     } catch (error) {
-      message.error(error.response?.data?.message || 'Error al actualizar la venta');
+      message.error(error.response?.data ? JSON.stringify(error.response.data) : 'Error al actualizar la venta');
       setEditLoading(false);
     }
   }; 
@@ -193,10 +200,16 @@ const AdminSalesPage = () => {
 
     try {
       setBulkLoading(true);
+      let sources;
+      if (estado === 'procesado') {
+        sources = await chooseStockSources(selectedSaleIds);
+        if (!sources) return;
+      }
       const token = localStorage.getItem('authToken');
       const response = await axios.patch(`${API_URL}/editar_ventas_masivo/`, {
         venta_ids: selectedSaleIds,
-        estado
+        estado,
+        ...(sources ? { origenes: sources } : {})
       }, {
         headers: {
           Authorization: `Bearer ${token}`
@@ -214,7 +227,7 @@ const AdminSalesPage = () => {
 
       fetchSales();
     } catch (error) {
-      message.error(error.response?.data?.message || 'Error al actualizar ventas seleccionadas');
+      message.error(error.response?.data ? JSON.stringify(error.response.data) : 'Error al actualizar ventas seleccionadas');
     } finally {
       setBulkLoading(false);
     }
@@ -244,6 +257,7 @@ const AdminSalesPage = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 p-6">
+      {stockSourceModal}
       <div className="max-w-full mx-auto">
         {/* Header */}
         <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
