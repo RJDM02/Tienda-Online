@@ -132,6 +132,8 @@ const ProductView = ({ onShowLogin = () => {} }) => {
   const isAdmin = userData && (userData.rol === 'Administrador' || userData.rol === 'Super_Administrador');
   const isCourier = userData && (userData.rol === 'Mensajero');
   const isManager = userData && (userData.rol === 'Gestor de Venta');
+  const isPosManager = userData && userData.rol === 'Encargado de Punto de Venta';
+  const canViewPuntoVenta = isManager || isAdmin || isPosManager;
   const isClient = userData && !isAdmin && !isCourier && !isManager;
 
   const fetchRelatedProducts = useCallback(async (categoryName) => {
@@ -659,6 +661,11 @@ const ProductView = ({ onShowLogin = () => {} }) => {
               <span className={`pv-badge ${canBuy ? 'pv-badge--ok' : 'pv-badge--off'}`}>
                 {product.estado ? (availableStock > 0 ? 'Disponible' : 'Agotado') : 'No disponible'}
               </span>
+              {canViewPuntoVenta && (
+                <span className="pv-badge pv-badge--location">
+                  {selectedVariation?.punto_venta_detalle?.nombre || product.punto_venta_detalle?.nombre || 'Sede Principal'}
+                </span>
+              )}
               {hasDiscount() && <span className="pv-badge pv-badge--sale">-{product.descuento}%</span>}
               {(isManager || isAdmin) && (
                 <span className="pv-badge pv-badge--info">Stock total: {isAdmin ? product.total_item : Math.min(product.total_item, 5)}</span>

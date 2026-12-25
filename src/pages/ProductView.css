@@ -135,6 +135,15 @@
   color: var(--vj-muted);
 }
 
+.pv-badge--location {
+  max-width: min(60vw, 280px);
+  overflow: hidden;
+  background: #334155;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pv-badge--sale {
   background: var(--vj-orange);
   color: #fff;
