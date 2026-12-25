@@ -220,6 +220,14 @@ body.vj-store {
   background: #6b7280;
 }
 
+.vj-badge--location {
+  max-width: calc(100% - 76px);
+  overflow: hidden;
+  background: rgba(17, 24, 39, 0.82);
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+
 .vj-badge--end {
   margin-left: auto;
 }

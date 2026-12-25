@@ -96,6 +96,11 @@ const CardItem = ({ product, searchTerm = '', userRole }) => {
         />
         <div className="vj-card__badges">
           <span className={`vj-badge vj-badge--pill ${inStock ? 'vj-badge--ok' : 'vj-badge--off'}`}>{stockLabel}</span>
+          {showPuntoVenta && (
+            <span className="vj-badge vj-badge--pill vj-badge--location">
+              {product.punto_venta_detalle?.nombre || 'Sede Principal'}
+            </span>
+          )}
           {hasDiscount && (
             <span className="vj-badge vj-badge--pill vj-badge--sale vj-badge--end">-{parseFloat(product.descuento)}%</span>
           )}
@@ -152,8 +157,6 @@ const CardItem = ({ product, searchTerm = '', userRole }) => {
           </div>
         </div>
 
-        {/* Punto de venta, visible solo para personal interno */}
-        {showPuntoVenta && <p className="vj-card__note">{product.punto_venta_detalle?.nombre || 'Sede Principal'}</p>}
       </div>
     </article>
   );
