@@ -58,6 +58,26 @@ const getProductImages = (productData) => {
     return productImages;
   };
 
+const getStockLocationLabel = (productData, variation = null) => {
+  const names = new Set();
+  const addLocations = (item) => {
+    if (Array.isArray(item?.inventario_por_locacion)) {
+      item.inventario_por_locacion
+        .filter((row) => Number(row.cantidad) > 0)
+        .forEach((row) => names.add(row.nombre || (row.punto_venta ? item.punto_venta_detalle?.nombre : 'Sede Principal')));
+      return;
+    }
+    if (Number(item?.cantidad) > 0) names.add(item.punto_venta_detalle?.nombre || 'Sede Principal');
+  };
+
+  if (variation) addLocations(variation);
+  else {
+    addLocations(productData);
+    productData?.variaciones?.forEach(addLocations);
+  }
+  return Array.from(names).filter(Boolean).join(' · ');
+};
+
 const ProductView = ({ onShowLogin = () => {} }) => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -134,6 +154,7 @@ const ProductView = ({ onShowLogin = () => {} }) => {
   const isManager = userData && (userData.rol === 'Gestor de Venta');
   const isPosManager = userData && userData.rol === 'Encargado de Punto de Venta';
   const canViewPuntoVenta = isManager || isAdmin || isPosManager;
+  const stockLocationLabel = getStockLocationLabel(product, selectedVariation);
   const isClient = userData && !isAdmin && !isCourier && !isManager;
 
   const fetchRelatedProducts = useCallback(async (categoryName) => {
@@ -661,9 +682,9 @@ const ProductView = ({ onShowLogin = () => {} }) => {
               <span className={`pv-badge ${canBuy ? 'pv-badge--ok' : 'pv-badge--off'}`}>
                 {product.estado ? (availableStock > 0 ? 'Disponible' : 'Agotado') : 'No disponible'}
               </span>
-              {canViewPuntoVenta && (
-                <span className="pv-badge pv-badge--location">
-                  {selectedVariation?.punto_venta_detalle?.nombre || product.punto_venta_detalle?.nombre || 'Sede Principal'}
+              {canViewPuntoVenta && stockLocationLabel && (
+                <span className="pv-badge pv-badge--location" title={stockLocationLabel}>
+                  {stockLocationLabel}
                 </span>
               )}
               {hasDiscount() && <span className="pv-badge pv-badge--sale">-{product.descuento}%</span>}

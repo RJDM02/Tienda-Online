@@ -8,6 +8,23 @@ import '../styles/vjh-theme.css';
 
 const PLACEHOLDER_IMAGE = 'https://via.placeholder.com/300x200/f3f4f6/9ca3af?text=Imagen+no+disponible';
 
+const getStockLocationNames = (product) => {
+  const names = new Set();
+  const addLocations = (item) => {
+    if (Array.isArray(item?.inventario_por_locacion)) {
+      item.inventario_por_locacion
+        .filter((row) => Number(row.cantidad) > 0)
+        .forEach((row) => names.add(row.nombre || (row.punto_venta ? item.punto_venta_detalle?.nombre : 'Sede Principal')));
+      return;
+    }
+    if (Number(item?.cantidad) > 0) names.add(item.punto_venta_detalle?.nombre || 'Sede Principal');
+  };
+
+  addLocations(product);
+  product?.variaciones?.forEach(addLocations);
+  return Array.from(names).filter(Boolean);
+};
+
 const CardItem = ({ product, searchTerm = '', userRole }) => {
   const navigate = useNavigate();
   const hasDiscount = product.descuento > 0;
@@ -17,6 +34,8 @@ const CardItem = ({ product, searchTerm = '', userRole }) => {
   const subcategories = product.subcategorias_detalle || [];
   const hasVariations = product.variaciones?.length > 0;
   const inStock = product.estado && product.total_item > 0;
+  const stockLocationNames = getStockLocationNames(product);
+  const stockLocationLabel = stockLocationNames.join(' · ');
 
   const handleViewDetails = () => {
     navigate(`/product/${product.id}`);
@@ -96,9 +115,9 @@ const CardItem = ({ product, searchTerm = '', userRole }) => {
         />
         <div className="vj-card__badges">
           <span className={`vj-badge vj-badge--pill ${inStock ? 'vj-badge--ok' : 'vj-badge--off'}`}>{stockLabel}</span>
-          {showPuntoVenta && (
-            <span className="vj-badge vj-badge--pill vj-badge--location">
-              {product.punto_venta_detalle?.nombre || 'Sede Principal'}
+          {showPuntoVenta && stockLocationLabel && (
+            <span className="vj-badge vj-badge--pill vj-badge--location" title={stockLocationLabel}>
+              {stockLocationLabel}
             </span>
           )}
           {hasDiscount && (
