@@ -27,8 +27,7 @@ const RecordSalesPage = () => {
   const [selectedSale, setSelectedSale] = useState(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [currentEditId, setCurrentEditId] = useState(null);
-  const [newCosto, setNewCosto] = useState('');
+  const [costEdits, setCostEdits] = useState([]);
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState(null);
   const [returnModalVisible, setReturnModalVisible] = useState(false);
@@ -77,17 +76,30 @@ const RecordSalesPage = () => {
   }, [reloadOrders]);
 
   const handleEditCosto = (record) => {
-    setCurrentEditId(record.id);
-    // Establece el valor inicial con el costo existente (producto o variación)
-    const initialCosto = record.producto?.costo || record.variacion?.costo || '';
-    setNewCosto(initialCosto);
+    const product = record.producto;
+    const variation = record.variacion;
+    const label = product?.nombre || [variation?.item_info?.nombre, variation?.modelo, variation?.color]
+      .filter(Boolean).join(' · ') || 'Producto';
+    setCostEdits([{
+      key: `${product ? 'producto' : 'variacion'}:${product?.id ?? variation?.id ?? record.id}`,
+      label,
+      historial_ids: [record.id],
+      costo: product?.costo ?? variation?.costo ?? '',
+      costos_distintos: false,
+    }]);
+    setEditModalVisible(true);
+    setEditError(null);
+  };
+
+  const handleEditCostGroups = (groups) => {
+    setCostEdits(groups.map(group => ({ ...group, costo: group.costo ?? '' })));
     setEditModalVisible(true);
     setEditError(null);
   };
 
   const handleSaveCosto = async () => {
-    if (!newCosto || isNaN(newCosto)) {
-      setEditError('Por favor ingrese un valor numérico válido');
+    if (!costEdits.length || costEdits.some(group => group.costo === '' || !Number.isFinite(Number(group.costo)) || Number(group.costo) < 0)) {
+      setEditError('Indica un costo válido para cada producto.');
       return;
     }
 
@@ -95,35 +107,42 @@ const RecordSalesPage = () => {
       setEditLoading(true);
       const token = localStorage.getItem('authToken');
       
-      const response = await fetch(`${API_URL}/editar_costo/${currentEditId}/`, {
+      const response = await fetch(`${API_URL}/editar_costos_masivo/`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          costo: parseFloat(newCosto)
+          grupos: costEdits.map(group => ({
+            historial_ids: group.historial_ids,
+            costo: String(group.costo),
+          }))
         })
       });
 
       if (!response.ok) {
-        throw new Error('Error al actualizar el costo');
+        const data = await response.json().catch(() => ({}));
+        const detail = data.detail || data.grupos || data.error;
+        throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail || 'Error al actualizar los costos'));
       }
 
-      // Actualizar el estado local con el nuevo costo
+      const costsByHistoryId = new Map();
+      costEdits.forEach(group => group.historial_ids.forEach(id => costsByHistoryId.set(id, String(group.costo))));
       setSales(prevSales => prevSales.map(sale => {
-        if (sale.id === currentEditId) {
-          // Actualiza el costo en producto o variación según corresponda
+        const costo = costsByHistoryId.get(sale.id);
+        if (costo !== undefined) {
           if (sale.producto) {
-            return { ...sale, producto: { ...sale.producto, costo: newCosto } };
+            return { ...sale, producto: { ...sale.producto, costo } };
           } else if (sale.variacion) {
-            return { ...sale, variacion: { ...sale.variacion, costo: newCosto } };
+            return { ...sale, variacion: { ...sale.variacion, costo } };
           }
         }
         return sale;
       }));
 
       setEditModalVisible(false);
+      message.success('Costos actualizados para las ventas seleccionadas.');
     } catch (err) {
       setEditError(err.message);
     } finally {
@@ -476,9 +495,9 @@ const RecordSalesPage = () => {
           <p className="text-gray-600">Registro completo de todas las ventas realizadas</p>
         </div>
 
-        <OrderPackages scope="historial" revision={sales} onChanged={() => setReloadOrders(value => value + 1)}
+        <OrderPackages scope="historial" revision={sales} historySales={sales} onChanged={() => setReloadOrders(value => value + 1)}
           onHistoryDetails={id => handleShowDetails(sales.find(sale => sale.id === id))}
-          onHistoryCost={isSuperAdmin ? id => handleEditCosto(sales.find(sale => sale.id === id)) : undefined} />
+          onHistoryCostGroup={isSuperAdmin ? handleEditCostGroups : undefined} />
         <h2>Ventas anteriores sin pedido agrupado</h2>
         {/* Filtros */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
@@ -656,9 +675,11 @@ const RecordSalesPage = () => {
 
         {/* Modal de Edición de Costo */}
         <Modal
-          title={`Editar Costo - Venta #${currentEditId}`}
+          title={costEdits.length > 1
+            ? `Editar costos de ${costEdits.length} productos`
+            : `Editar costo - ${costEdits[0]?.label || 'Producto'}`}
           visible={isSuperAdmin && editModalVisible}
-          onCancel={() => setEditModalVisible(false)}
+          onCancel={() => !editLoading && setEditModalVisible(false)}
           footer={[
             <Button key="cancel" onClick={() => setEditModalVisible(false)}>
               Cancelar
@@ -670,7 +691,7 @@ const RecordSalesPage = () => {
               loading={editLoading}
               className="bg-green-600 hover:bg-green-700 border-none"
             >
-              Guardar Cambios
+              Guardar costos
             </Button>,
           ]}
           className="rounded-2xl"
@@ -685,37 +706,36 @@ const RecordSalesPage = () => {
             />
           )}
           
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Nuevo Costo:
-              </label>
-              <Input
-                type="number"
-                value={newCosto}
-                onChange={(e) => setNewCosto(e.target.value)}
-                placeholder="Ingrese el nuevo costo"
-                className="w-full p-2 border rounded-lg"
-                prefix={selectedSale?.moneda && getCurrencyIcon(selectedSale.moneda.nombre)}
-              />
-            </div>
-            
-            <div className="bg-gray-50 p-4 rounded-lg">
-              <h4 className="font-medium mb-2">Información actual:</h4>
-              <Descriptions column={1} size="small">
-                <Descriptions.Item label="Producto">
-                  {sales.find(s => s.id === currentEditId)?.producto?.nombre || 
-                  sales.find(s => s.id === currentEditId)?.variacion?.item_info?.nombre || 'N/A'}
-                </Descriptions.Item>
-                <Descriptions.Item label="Moneda">
-                  {sales.find(s => s.id === currentEditId)?.moneda?.nombre || 'N/A'}
-                </Descriptions.Item>
-                <Descriptions.Item label="Costo actual">
-                  {sales.find(s => s.id === currentEditId)?.producto?.costo || 
-                  sales.find(s => s.id === currentEditId)?.variacion?.costo || 'N/A'}
-                </Descriptions.Item>
-              </Descriptions>
-            </div>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+            {costEdits.map(group => (
+              <div key={group.key} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <label className="mb-1 block font-medium text-gray-900">
+                  {group.label}
+                </label>
+                <p className="mb-3 text-sm text-gray-600">
+                  Se aplicará a {group.historial_ids.length} {group.historial_ids.length === 1 ? 'venta' : 'ventas'} de este producto.
+                </p>
+                {group.costos_distintos && (
+                  <Alert
+                    type="info"
+                    showIcon
+                    className="mb-3"
+                    message="Estas ventas tienen costos distintos. El valor nuevo los unificará."
+                  />
+                )}
+                <Input
+                  aria-label={`Nuevo costo para ${group.label}`}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={group.costo}
+                  onChange={event => setCostEdits(current => current.map(item =>
+                    item.key === group.key ? { ...item, costo: event.target.value } : item))}
+                  placeholder="Ingrese el costo"
+                  className="w-full"
+                />
+              </div>
+            ))}
           </div>
         </Modal>
 

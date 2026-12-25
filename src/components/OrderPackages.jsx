@@ -9,6 +9,42 @@ export const eligibleOrderLines = (order, action) => order.lineas.filter(line =>
   line.estado === orderActionState[action] && (action !== 'reembolsar' || !line.reembolso_confirmado));
 const labels = { procesar: 'Procesar', cancelar: 'Cancelar', devolver: 'Devolver', editar: 'Asignar entrega', reembolsar: 'Confirmar reembolso' };
 const money = (totals, key) => Object.entries(totals).map(([currency, amounts]) => `${amounts[key]} ${currency}`).join(' / ');
+export function groupHistoryCosts(order, historySales = []) {
+  const salesById = new Map(historySales.map(sale => [String(sale.id), sale]));
+  const groups = new Map();
+  for (const line of order.lineas || []) {
+    if (!line.historial_id) continue;
+    const sale = salesById.get(String(line.historial_id));
+    const productId = sale?.producto?.id;
+    const variationId = sale?.variacion?.id;
+    const key = productId != null ? `producto:${productId}`
+      : variationId != null ? `variacion:${variationId}`
+        : `nombre:${String(line.nombre || 'Producto').trim().toLocaleLowerCase()}`;
+    const productName = sale?.producto?.nombre;
+    const variationName = sale?.variacion
+      ? [sale.variacion.item_info?.nombre, sale.variacion.modelo, sale.variacion.color].filter(Boolean).join(' · ')
+      : '';
+    const label = productName || variationName || line.nombre || 'Producto';
+    const cost = sale?.producto?.costo ?? sale?.variacion?.costo;
+    if (!groups.has(key)) {
+      groups.set(key, { key, label, historial_ids: [], currentCosts: [] });
+    }
+    const group = groups.get(key);
+    if (!group.historial_ids.includes(line.historial_id)) group.historial_ids.push(line.historial_id);
+    if (cost !== undefined && cost !== null) {
+      const numericCost = Number(cost);
+      group.currentCosts.push(Number.isFinite(numericCost) ? numericCost.toFixed(2) : String(cost));
+    }
+  }
+  return [...groups.values()].map(({ currentCosts, ...group }) => {
+    const uniqueCosts = [...new Set(currentCosts)];
+    return {
+      ...group,
+      costo: uniqueCosts.length === 1 ? uniqueCosts[0] : '',
+      costos_distintos: uniqueCosts.length > 1,
+    };
+  });
+}
 const warranty = value => {
   const duration = String(value ?? '').trim();
   return duration ? (/^\d+$/.test(duration) ? `${duration} días` : duration) : 'Sin garantía';
@@ -33,7 +69,7 @@ const requestAuth = () => {
   return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
 };
 
-export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCost, couriers = [], deliveries = [], unified = false, filters, selectedSaleIds = [], onSelectSales, externalLoading = false, onLegacyProcessed }) {
+export default function OrderPackages({ scope, revision, onChanged, onEdit, onDetails, onHistoryDetails, onHistoryCostGroup, historySales = [], couriers = [], deliveries = [], unified = false, filters, selectedSaleIds = [], onSelectSales, externalLoading = false, onLegacyProcessed }) {
   const [messageApi, messageHolder] = message.useMessage();
   const { chooseStockSources, stockSourceModal } = useStockSourceSelection();
   const [data, setData] = useState({ results: [], count: 0 });
@@ -121,7 +157,6 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
       {line.venta_id && onEdit && <Button onClick={() => onEdit(line.venta_id)}>Editar unidad</Button>}
       {line.venta_id && onDetails && <Button onClick={() => onDetails(line.venta_id)}>Detalles</Button>}
       {line.historial_id && onHistoryDetails && <Button onClick={() => onHistoryDetails(line.historial_id)}>Detalles</Button>}
-      {line.historial_id && onHistoryCost && <Button onClick={() => onHistoryCost(line.historial_id)}>Editar costo</Button>}
     </Space> }
   ];
 
@@ -132,7 +167,7 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
     <p>Los importes corresponden a los productos. El domicilio se gestiona por separado.</p>
     {!unified && <Input.Search placeholder="Buscar cliente, teléfono o producto" allowClear onSearch={value => { setSearch(value); setPage(1); onSelectSales?.([]); }} />}
     {error && <Alert type="error" message={error} showIcon />}
-    <Table rowKey="id" loading={loading || externalLoading} dataSource={data.results} scroll={{ x: unified ? 1400 : 950 }}
+    <Table rowKey="id" loading={loading || externalLoading} dataSource={data.results} scroll={{ x: unified ? 1400 : onHistoryCostGroup ? 1100 : 950 }}
       rowSelection={onSelectSales ? {
         selectedRowKeys: data.results.filter(order => {
           const ids = order.lineas.filter(line => line.estado === 'pendiente' && line.venta_id).map(line => line.venta_id);
@@ -157,6 +192,12 @@ export default function OrderPackages({ scope, revision, onChanged, onEdit, onDe
         unified
           ? { title: 'Vuelto / Garantía / Reembolso', render: (_, order) => <DeliverySummary order={order} /> }
           : { title: 'Reembolso pendiente', render: (_, order) => money(order.totales, 'reembolso_pendiente') },
+        ...(onHistoryCostGroup ? [{ title: 'Costos', key: 'costos', render: (_, order) => {
+          const groups = groupHistoryCosts(order, historySales);
+          return groups.length
+            ? <Button onClick={() => onHistoryCostGroup(groups)}>Editar costos ({groups.length} productos)</Button>
+            : null;
+        } }] : []),
         { title: 'Acciones', render: (_, order) => <Space wrap>{Object.keys(labels).filter(action =>
           (action !== 'editar' || couriers.length || deliveries.length) && eligibleOrderLines(order, action).length
         ).map(action => <Button key={action} onClick={() => open(order, action)}>{labels[action]}</Button>)}</Space> }
