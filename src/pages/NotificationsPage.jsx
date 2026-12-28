@@ -3,7 +3,6 @@ import { Table, Button, message, Spin } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import axios from '../auth/apiClient';
 import dayjs from 'dayjs';
-import StockNotifier from '../components/StockNotifier';
 
 import { API_URL } from '../config/apiConfig';
 const NotificationsPage = () => {
@@ -49,12 +48,6 @@ const NotificationsPage = () => {
     
       const items = Array.isArray(response.data) ? response.data : [];
       setNotifications(items);
-      // Verificar y enviar notificaciones de stock bajo
-      items.forEach(notification => {
-        if (notification.tipo === 'producto') {
-          StockNotifier.sendLowStockNotification(notification);
-        }
-      });
       setLoading(false);
     } catch (err) {
       console.error('Error fetching notifications:', err);
